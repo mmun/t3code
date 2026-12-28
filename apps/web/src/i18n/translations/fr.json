@@ -12952,7 +12952,6 @@
   "1d0c0c1419decff5": "Épingler",
   "aefb74928bd5de6a": "Clore",
   "4412f47232ce48f8": "Transférer",
-  "5ca008b1629ffacb": ["Pull requests : ", ["count"]],
   "41c31c6ea26aba37": "Organiser",
   "cdba86ce40c29852": "Transférer",
   "1957ad8996a70911": ["En file d’attente (#", ["position"], ", ", ["state", "select", { "locked": "verrouillée", "mergeable": "prête à fusionner", "other": "en attente des vérifications", "queued": "en attente", "unmergeable": "fusion impossible" }], ")"],

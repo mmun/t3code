@@ -761,7 +761,7 @@ export function TopStatusIcon(props: {
 }
 
 /** A thread's status as rows show it: label, icon and color. Null when there is nothing to show. */
-export function resolveThreadStatusPresentation(
+function resolveThreadStatusPresentation(
   gt: ReturnType<typeof useGT>,
   input: {
     readonly status: ThreadListStatus;

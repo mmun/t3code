@@ -4242,6 +4242,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               (item.section === "pinned" || item.section === "active") &&
                               optimisticDrop === null
                             }
+                            snoozeNow={snoozeNow}
                             timestampFormat={timestampFormat}
                             onSnooze={(choice) => void snoozeThreads(outline.members, choice)}
                             onWake={() => {

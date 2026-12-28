@@ -12133,7 +12133,6 @@
   "1d0c0c1419decff5": "고정",
   "aefb74928bd5de6a": "정리",
   "4412f47232ce48f8": "넘기기",
-  "5ca008b1629ffacb": ["풀 리퀘스트: ", ["count"]],
   "41c31c6ea26aba37": "분류",
   "cdba86ce40c29852": "전달",
   "1957ad8996a70911": ["대기열에 있음 (#", ["position"], ", ", ["state", "select", { "locked": "잠김", "mergeable": "병합 가능", "other": "검사 대기 중", "queued": "대기 중", "unmergeable": "병합 불가" }], ")"],

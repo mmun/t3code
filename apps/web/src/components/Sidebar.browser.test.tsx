@@ -1729,6 +1729,13 @@ describe("sidebar thread group collapse", () => {
       find(scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)));
     const toggle = (section: string) => userEvent.click(find(`shelf:${section}`)!);
     const header = find("group:active:delivery")!;
+    const stateCounts = () =>
+      [...header.querySelectorAll("[data-thread-state]")].map((item) => [
+        item.getAttribute("data-thread-state"),
+        item.textContent,
+      ]);
+    expect(stateCounts()).toEqual([["approval", "1"]]);
+    expect(header.textContent).toContain("Idle 2");
     expect(row(child)?.dataset.sidebarParent).toBe(header.dataset.sidebarRow);
     expect(row(parent)?.dataset.sidebarParent).toBe(header.dataset.sidebarRow);
     expect(row(child)?.textContent).toContain("feat/sidebar");
@@ -1737,6 +1744,10 @@ describe("sidebar thread group collapse", () => {
     expect(row(done)).toBeNull();
     await userEvent.hover(row(child)!);
     await expect.element(page.getByText("Parent thread", { exact: true })).toBeVisible();
+    await userEvent.hover(header.querySelector<HTMLElement>('[data-thread-state="approval"]')!);
+    await expect
+      .poll(() => document.querySelector('[data-slot="tooltip-popup"]')?.textContent)
+      .toContain("Idle2");
     row(child)!.focus();
     await userEvent.keyboard("{ArrowLeft}");
     expect(document.activeElement).toBe(header);
@@ -1762,6 +1773,7 @@ describe("sidebar thread group collapse", () => {
     expect(row(busy)).toBeNull();
     expect(row(done)).not.toBeNull();
     await userEvent.click(header);
+    expect(stateCounts()).toEqual([["approval", "1"]]);
     expect(row(parent)).not.toBeNull();
     expect(row(child)).toBeNull();
     expect(row(done)?.dataset.sidebarParent).toBe("group:settled:delivery");

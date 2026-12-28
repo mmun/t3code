@@ -11920,7 +11920,6 @@
   "1d0c0c1419decff5": "置顶",
   "aefb74928bd5de6a": "搞定",
   "4412f47232ce48f8": "移交",
-  "5ca008b1629ffacb": ["PR：", ["count"]],
   "41c31c6ea26aba37": "整理",
   "cdba86ce40c29852": "交接",
   "1957ad8996a70911": ["排队中 (#", ["position"], ", ", ["state", "select", { "locked": "已锁定", "mergeable": "可合并", "other": "等待检查", "queued": "等待中", "unmergeable": "无法合并" }], ")"],
