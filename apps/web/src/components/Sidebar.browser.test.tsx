@@ -1782,6 +1782,21 @@ describe("sidebar thread group collapse", () => {
     expect(
       screen.container.querySelectorAll('[data-sidebar-section="settled"][data-thread-item]'),
     ).toHaveLength(2);
+
+    await screen
+      .getByRole("button", { name: "Group actions for Release dashboard" })
+      .first()
+      .click();
+    await page.getByRole("menuitem", { name: "Focus group" }).click();
+    expect(find("group:active:delivery")).toBeNull();
+    expect(row(child)?.dataset.sidebarParent).toBeUndefined();
+    expect(row(outside)).toBeNull();
+    expect(row(done)?.dataset.sidebarParent).toBe("shelf:settled");
+    await toggle("working");
+    expect(row(busy)?.dataset.sidebarParent).toBe("shelf:working");
+    await screen.getByRole("button", { name: "Back to all threads" }).click();
+    expect(find("group:active:delivery")?.getAttribute("aria-expanded")).toBe("false");
+    expect(row(outside)).not.toBeNull();
   });
 
   it("groups snoozed members on their shelf and restores the outline after flat view", async () => {
@@ -1835,6 +1850,7 @@ describe("sidebar thread group collapse", () => {
       thread("active-2", false),
       thread("snoozed-1", true),
       thread("snoozed-2", true),
+      { ...thread("other", false), group: { id: "other", name: "Planning" } },
     ]);
     vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([proj.environmentId]));
     vi.mocked(useThreadRouteTarget).mockReturnValue(null);
@@ -1869,6 +1885,21 @@ describe("sidebar thread group collapse", () => {
     expect(heading("active")).toBeNull();
     expect(heading("snoozed")).toBeNull();
     await expect.element(screen.getByText("snoozed-1").first()).toBeVisible();
+
+    // Flat rows omit their group metadata. Switching still needs the original list,
+    // including groups outside the current focus.
+    const switcher = screen.getByRole("combobox", { name: /^Switch group/ });
+    await switcher.click();
+    await page.getByRole("option", { name: "Planning" }).click();
+    await expect.element(screen.getByText("active-1")).not.toBeInTheDocument();
+    await switcher.click();
+    await page.getByPlaceholder("Search groups").fill("Shared");
+    await expect.element(page.getByRole("option", { name: "Planning" })).not.toBeInTheDocument();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(switcher).toHaveTextContent("Shared Group");
+    await expect.element(screen.getByText("active-1").first()).toBeVisible();
+    await screen.getByRole("button", { name: "Back to all threads" }).click();
+    await expect.element(flat).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(flat);
     await expect.element(flat).toHaveAttribute("aria-pressed", "false");
     expect(heading("active").getAttribute("aria-expanded")).toBe("true");

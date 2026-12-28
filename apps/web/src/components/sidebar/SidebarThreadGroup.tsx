@@ -29,6 +29,7 @@ import {
   ChevronDownIcon,
   CircleCheckIcon,
   EllipsisIcon,
+  Maximize2Icon,
   PencilIcon,
   PinIcon,
   PinOffIcon,
@@ -234,6 +235,7 @@ export function SidebarThreadGroup(props: {
   /** The drag left the list, so the heading stays in place. */
   contextDrag: boolean;
   onToggle: () => void;
+  onFocusGroup: () => void;
   onSettle: () => void;
   timestampFormat: TimestampFormat;
   snoozeNow: string;
@@ -464,6 +466,10 @@ export function SidebarThreadGroup(props: {
               }
             : {})}
         >
+          <MenuItem onClick={props.onFocusGroup}>
+            <Maximize2Icon />
+            <T>Focus group</T>
+          </MenuItem>
           {destinations.length > 1 ? (
             <MenuSub>
               <MenuSubTrigger>

@@ -1,7 +1,8 @@
 import type { EnvironmentThreadShell as Thread } from "@t3tools/client-runtime/state/models";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import * as Schema from "effect/Schema";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useSnoozeWakeClock } from "../Sidebar.logic";
 import { groupMemberKey } from "./groupSections";
@@ -38,7 +39,20 @@ export function useSidebarGroupRows(
   threads: readonly Thread[],
   promoted: readonly Thread[],
   flat: boolean,
+  folders: boolean,
 ) {
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  // Read membership before Flat view or focus removes group metadata from the rows.
+  const groups = new Map<string, ThreadGroup>();
+  if (!folders) {
+    for (const thread of threads) {
+      if (thread.archivedAt === null && thread.group && !groups.has(thread.group.id)) {
+        groups.set(thread.group.id, thread.group);
+      }
+    }
+  }
+  const focusedGroup = focusedId ? (groups.get(focusedId) ?? null) : null;
+  if (focusedId !== null && !focusedGroup) setFocusedId(null);
   const [timers, setTimers] = useLocalStorage("t3code:sidebar:group-snoozes", EMPTY_TIMERS, Timers);
   const clock = useSnoozeWakeClock(timers);
   const live = liveTimers(timers, threads, clock);
@@ -65,7 +79,15 @@ export function useSidebarGroupRows(
       return next;
     });
   };
-  return { timers: live, setGroupSnooze, ...projectGroupRows(promoted, live, flat) };
+  // Focus looks inside a group, so only the members' own snoozes apply.
+  const projection = focusedGroup
+    ? projectGroupRows(
+        promoted.filter((t) => t.group?.id === focusedGroup.id),
+        new Map(),
+        true,
+      )
+    : projectGroupRows(promoted, live, flat);
+  return { timers: live, setGroupSnooze, ...projection, groups, focusedGroup, setFocusedId };
 }
 
 /** Apply a group timer to the displayed rows only. Individual snoozes survive waking the group. */

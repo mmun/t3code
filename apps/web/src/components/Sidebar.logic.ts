@@ -297,6 +297,7 @@ export function resolveSidebarDropTarget(
   items: readonly SidebarListItem[],
   activeKey: string,
   overId: string,
+  focused = false,
 ): SidebarDropTarget | null {
   const activeIndex = items.findIndex((item) => sidebarListItemId(item) === activeKey);
   const overIndex = items.findIndex((item) => sidebarListItemId(item) === overId);
@@ -313,7 +314,7 @@ export function resolveSidebarDropTarget(
   const withinActiveGroup =
     active.kind === "thread" &&
     active.section === "active" &&
-    active.group !== undefined &&
+    (focused || active.group !== undefined) &&
     over.kind === "thread" &&
     over.section === "active" &&
     over.group === active.group &&
