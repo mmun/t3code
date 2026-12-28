@@ -77,6 +77,7 @@ import {
 } from "../ui/menu";
 
 import { groupMemberKey, groupRows, type GroupMember } from "./groupSections";
+import { useGroupLaunchers, useResolveGroupLaunchers } from "./useGroupLaunchers";
 
 type Thread = EnvironmentThreadShell;
 interface Outline {
@@ -222,6 +223,7 @@ export function useSidebarOutlines(input: {
         : [...ids, key].slice(-MAX_COLLAPSED_GROUPS),
     );
   };
+  const launchers = useGroupLaunchers();
   const outlines = sidebarOutlines(
     input.sections,
     new Set(stored),
@@ -231,6 +233,7 @@ export function useSidebarOutlines(input: {
   );
   const groupOutlines = new Map([...outlines.values()].map((outline) => [outline.id, outline]));
   const orderedThreadKeys: string[] = [];
+  const visibleAgents: Thread[] = [];
   for (const key of threadKeys) {
     const outline = outlines.get(key);
     if (!outline) orderedThreadKeys.push(key);
@@ -238,10 +241,13 @@ export function useSidebarOutlines(input: {
       for (const row of outline.rows) {
         if (row.hidden) continue;
         orderedThreadKeys.push(row.key);
+        if (outline.total > 1 && !outline.collapsed) visibleAgents.push(row.thread);
       }
     }
   }
+  useResolveGroupLaunchers(visibleAgents, launchers);
   return {
+    launcherParents: launchers.parents,
     /** By thread key. */
     outlines,
     /** By heading row id. */

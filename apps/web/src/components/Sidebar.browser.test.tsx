@@ -1735,6 +1735,8 @@ describe("sidebar thread group collapse", () => {
     expect(row(blocked)).not.toBeNull();
     expect(row(busy)).toBeNull();
     expect(row(done)).toBeNull();
+    await userEvent.hover(row(child)!);
+    await expect.element(page.getByText("Parent thread", { exact: true })).toBeVisible();
     row(child)!.focus();
     await userEvent.keyboard("{ArrowLeft}");
     expect(document.activeElement).toBe(header);

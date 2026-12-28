@@ -320,6 +320,7 @@ export function SidebarProviderStack(props: {
 
 function SidebarThreadTooltip({
   thread,
+  parentThreadTitle,
   project,
   projectIconFallbacks,
   projectDisplayName,
@@ -335,6 +336,7 @@ function SidebarThreadTooltip({
   terminalProcessCount,
 }: {
   thread: SidebarThreadSummary;
+  parentThreadTitle?: string | undefined;
   project: ProjectFaviconProject | null;
   projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
   projectDisplayName: string | null;
@@ -377,6 +379,18 @@ function SidebarThreadTooltip({
           ) : null
         }
       >
+        {parentThreadTitle ? (
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="shrink-0">{gt`Parent thread`}</span>
+            <span aria-hidden>›</span>
+            <span
+              className="min-w-0 truncate text-foreground/75"
+              dir={textDirection(parentThreadTitle)}
+            >
+              {parentThreadTitle}
+            </span>
+          </div>
+        ) : null}
         {projectDisplayName ? (
           <div className="flex min-w-0 items-center gap-2">
             {project ? (
@@ -901,6 +915,7 @@ type SidebarThreadRowProps = {
   /** The last visible row ends the group's line and tint. */
   lastInGroup?: boolean | undefined;
   groupOwner?: string | undefined;
+  parentThreadTitle?: string | undefined;
   /** The heading of this row's group is being dragged, and the row moves with it. */
   followsGroupDrag?: boolean | undefined;
   /** While this row is dragged: whether the drop puts it in a group. Null when it is not dragged. */
@@ -1176,6 +1191,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const detailsTooltip = (
     <SidebarThreadTooltip
       thread={checkoutThread}
+      parentThreadTitle={props.parentThreadTitle}
       project={props.project}
       projectIconFallbacks={projectIconFallbacks}
       projectDisplayName={props.projectDisplayName}

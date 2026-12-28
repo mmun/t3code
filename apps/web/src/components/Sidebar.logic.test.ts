@@ -51,6 +51,7 @@ import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "../types";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../test-fixtures";
+import { groupMemberKey, groupRows, launchParent } from "./sidebar/groupSections";
 import { partitionThreadList } from "@t3tools/client-runtime/state/thread-list";
 import { resolveSidebarRouteReveal } from "./sidebar/routeReveal";
 
@@ -1142,6 +1143,35 @@ describe("applySidebarThreadDrop", () => {
         (thread) => thread.id,
       ),
     ).toEqual(["b1", "a2"]);
+  });
+});
+
+describe("group member presentation", () => {
+  it("uses the first sender for context without changing peer order or keyboard navigation", () => {
+    const parent = makeThread({ id: ThreadId.make("lead") });
+    const remote = makeThread({ id: parent.id, environmentId: EnvironmentId.make("remote") });
+    const child = makeThread({ id: ThreadId.make("child") });
+    const sender = launchParent(child, {
+      items: [
+        {
+          item: {
+            type: "user_message",
+            linkedSender: { environmentId: remote.environmentId, threadId: remote.id },
+          },
+        },
+        { item: { type: "user_message", senderThreadId: parent.id } },
+      ],
+    });
+    expect(sender).toBe(groupMemberKey(remote));
+    const rows = groupRows({
+      members: [child, parent, remote],
+      id: "group:active:demo",
+      section: "active",
+      collapsed: false,
+      routeKey: null,
+    });
+    expect(rows.map((r) => r.key)).toEqual([child, parent, remote].map(groupMemberKey));
+    for (const row of rows) expect(row).toMatchObject({ navigationParent: "group:active:demo" });
   });
 });
 
