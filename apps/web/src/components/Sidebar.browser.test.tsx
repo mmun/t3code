@@ -1731,6 +1731,7 @@ describe("sidebar thread group collapse", () => {
     const header = find("group:active:delivery")!;
     expect(row(child)?.dataset.sidebarParent).toBe(header.dataset.sidebarRow);
     expect(row(parent)?.dataset.sidebarParent).toBe(header.dataset.sidebarRow);
+    expect(row(child)?.textContent).toContain("feat/sidebar");
     expect(row(blocked)).not.toBeNull();
     expect(row(busy)).toBeNull();
     expect(row(done)).toBeNull();

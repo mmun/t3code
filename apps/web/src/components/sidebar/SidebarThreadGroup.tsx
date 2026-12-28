@@ -76,11 +76,15 @@ import {
   MenuItemDetail,
 } from "../ui/menu";
 
+import { groupMemberKey, groupRows, type GroupMember } from "./groupSections";
+
 type Thread = EnvironmentThreadShell;
 interface Outline {
   readonly id: string;
   readonly group: ThreadGroup;
   readonly members: readonly Thread[];
+  readonly rows: readonly GroupMember[];
+  readonly total: number;
   /** The Settled page lists only some of the group's loaded settled threads. */
   readonly partial: boolean;
   readonly section: SidebarSection;
@@ -157,7 +161,8 @@ function sidebarOutlines(
   }
   for (const [section, threads] of sections) {
     for (const [groupId, members] of threadGroups(threads)) {
-      const keys = members.map((t) => scopedThreadKey(scopeThreadRef(t.environmentId, t.id)));
+      const keys = members.map(groupMemberKey);
+      const collapsed = toggled.has(collapseKey(section, groupId)) !== startsCollapsed(section);
       const id = `group:${section}:${groupId}`;
       const group = members[0]!.group!;
       const icon = groupIcons.get(groupId);
@@ -169,7 +174,9 @@ function sidebarOutlines(
         partial:
           section === "settled" && (settledGroups.get(groupId)?.length ?? 0) > members.length,
         active: activeKey !== null && keys.includes(activeKey),
-        collapsed: toggled.has(collapseKey(section, groupId)) !== startsCollapsed(section),
+        collapsed,
+        total: keys.length,
+        rows: groupRows({ id, section, members, collapsed, routeKey: activeKey }),
         sharedWakeAt:
           section === "snoozed" && members.every((t) => t.snoozedUntil === members[0]!.snoozedUntil)
             ? (members[0]!.snoozedUntil ?? null)
@@ -207,8 +214,7 @@ export function useSidebarOutlines(input: {
     NO_COLLAPSED_GROUPS,
     CollapsedGroupIds,
   );
-  const toggleGroup = (section: SidebarSection, groupId: string) => {
-    const key = collapseKey(section, groupId);
+  const toggleKey = (key: string) => {
     // The list can hide a group's threads, so ids it does not show stay saved. The cap bounds storage.
     setStored((ids) =>
       ids.includes(key)
@@ -223,20 +229,30 @@ export function useSidebarOutlines(input: {
     input.settledThreads,
     input.loadedThreads,
   );
+  const groupOutlines = new Map([...outlines.values()].map((outline) => [outline.id, outline]));
+  const orderedThreadKeys: string[] = [];
+  for (const key of threadKeys) {
+    const outline = outlines.get(key);
+    if (!outline) orderedThreadKeys.push(key);
+    else if (groupMemberKey(outline.members[0]!) === key) {
+      for (const row of outline.rows) {
+        if (row.hidden) continue;
+        orderedThreadKeys.push(row.key);
+      }
+    }
+  }
   return {
     /** By thread key. */
     outlines,
     /** By heading row id. */
-    groupOutlines: new Map([...outlines.values()].map((outline) => [outline.id, outline])),
+    groupOutlines,
     /** By group id. A group with rows in two sections has two outlines; either names it. */
     groupOutlinesByGroup: new Map(
       [...outlines.values()].map((outline) => [outline.group.id, outline]),
     ),
-    toggleGroup,
-    // A collapsed group still shows the open thread's row, so settling it finds the thread after it.
-    orderedThreadKeys: threadKeys.filter(
-      (key) => key === routeKey || !outlines.get(key)?.collapsed,
-    ),
+    toggleGroup: (section: SidebarSection, groupId: string) =>
+      toggleKey(collapseKey(section, groupId)),
+    orderedThreadKeys,
   };
 }
 
@@ -330,18 +346,15 @@ export function SidebarThreadGroup(props: {
   const offset = dragging ? (transform?.y ?? 0) : null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the lifted heading's offset to its member rows, so they move in the same frame
   useLayoutEffect(() => {
-    const keys = new Set(
-      members.map((t) => scopedThreadKey(scopeThreadRef(t.environmentId, t.id))),
-    );
     for (
       let row = node.current?.nextElementSibling;
-      row instanceof HTMLElement && keys.has(row.dataset.threadItem ?? "");
+      row instanceof HTMLElement && row.dataset.groupOwner === id;
       row = row.nextElementSibling
     ) {
       if (offset === null) row.style.removeProperty(SIDEBAR_GROUP_DRAG_OFFSET);
       else row.style.setProperty(SIDEBAR_GROUP_DRAG_OFFSET, `${offset}px`);
     }
-  }, [members, node, offset]);
+  }, [id, node, offset]);
   return (
     <li
       ref={setNodeRef}

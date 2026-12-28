@@ -57,6 +57,7 @@ On web and desktop, drag a thread in **Active** to change its position. When a t
 
 - Groups share Active with single threads. The most recent member needing attention determines the group’s position. Drag a heading to reorder the group. A new return can move the group back up without expanding it. Pinned groups stay in Pinned.
 - **Working**, **Snoozed** and **Settled** stay at the bottom of the sidebar. Each section groups its own members. Collapsing one heading leaves the same group in the other sections alone.
+- Grouped rows use **Appearance → Sidebar thread rows**. Each group member has the same indentation and sorts independently. A single tree line connects the rows and ends at the last visible thread.
 
 Restore the standard sidebar with **View → Restore Bundled Frontend**. The following describes the bundled client.
 
