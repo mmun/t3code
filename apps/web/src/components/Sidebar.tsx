@@ -286,6 +286,7 @@ import { isGroupSwitcherShortcut, SidebarGroupSwitcher } from "./sidebar/Sidebar
 import { shelfRowCount, useSidebarGroupRows } from "./sidebar/groupShelves";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { isAppModalPage, isSidebarUtilityPage } from "./sidebar/mainAppLocation";
+import { registerCommands } from "../shortcuts/dispatcher";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
@@ -3832,7 +3833,84 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     scopeGroups.length,
     projectGroups.length,
   );
+  const groupDestinations = (groupId: string) =>
+    threadGroupDestinations({
+      members: threads.filter((t) => t.group?.id === groupId && t.archivedAt === null),
+      projectLabel: (projectRef) => {
+        const key = `${projectRef.environmentId}:${projectRef.projectId}` as const;
+        const project = projectByKey.get(key);
+        return project &&
+          project.archivedAt == null &&
+          connectedEnvironmentIds.includes(projectRef.environmentId) &&
+          readEnvironmentThreadGroupsEnabled(projectRef.environmentId) &&
+          readEnvironmentScope(projectRef.environmentId, AuthOrchestrationOperateScope)
+          ? (projectDisplayNameByKey.get(key) ?? project.title)
+          : null;
+      },
+      environmentLabel: (environmentId) => environmentLabelById.get(environmentId) ?? null,
+    });
+  const focusedDestinations = focusedGroup ? groupDestinations(focusedGroup.id) : [];
+  const startInFocusedGroup = useStableCallback((preferCurrent: boolean, anchor?: Element) => {
+    if (!focusedGroup) return;
+    const destinations = groupDestinations(focusedGroup.id);
+    const start = (index: number) => {
+      const destination = destinations[index];
+      if (!destination) return;
+      if (isMobile) setOpenMobile(false);
+      void handleNewThread(destination.projectRef, { group: focusedGroup });
+    };
+    if (destinations.length === 0) {
+      toastManager.add({ type: "error", title: messages(msg("Thread action unavailable")) });
+      return;
+    }
+    if (destinations.length === 1) return start(0);
+    if (preferCurrent && viewed) {
+      const current = destinations.findIndex(
+        ({ projectRef }) =>
+          projectRef.environmentId === viewed.environmentId &&
+          projectRef.projectId === viewed.projectId,
+      );
+      if (current !== -1) return start(current);
+    }
+    const api = readLocalApi();
+    if (!api) return;
+    const bounds = anchor?.getBoundingClientRect();
+    void settlePromise(() =>
+      api.contextMenu.show(
+        destinations.map(({ projectLabel, environmentLabel }, index) => ({
+          id: String(index),
+          label: environmentLabel ? `${projectLabel} · ${environmentLabel}` : projectLabel,
+        })),
+        bounds ? { x: bounds.left, y: bounds.bottom } : undefined,
+      ),
+    ).then((result) => {
+      if (result._tag === "Success" && result.value != null) start(Number(result.value));
+    });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Register the current-project shortcut with the window dispatcher only while this sidebar is focused on a group.
+  useEffect(() => {
+    if (!focusedGroup) return;
+    return registerCommands(
+      {
+        "chat.newLocal": (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          startInFocusedGroup(true);
+        },
+      },
+      {
+        when: () =>
+          !isCommandPaletteOpen() &&
+          !router.state.matches.some((match) => isAppModalPage(match.pathname)),
+      },
+    );
+  }, [focusedGroup, router, startInFocusedGroup]);
+
   const handleNewThreadClick = (event?: ReactMouseEvent) => {
+    if (focusedGroup) {
+      startInFocusedGroup(event?.shiftKey ?? false, event?.currentTarget);
+      return;
+    }
     const scopedProjectRef = resolveScopedNewThreadProjectRef({
       shiftKey: event?.shiftKey ?? false,
       scopedProjectGroups:
@@ -3961,10 +4039,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 ) : null
               }
               onNewThread={handleNewThreadClick}
-              newThreadDisabled={projects.length === 0}
-              newThreadShortcutLabel={newThreadShortcutLabel}
+              newThreadDisabled={focusedGroup ? !focusedDestinations.length : projects.length === 0}
+              newThreadShortcutLabel={
+                focusedGroup ? newThreadInProjectShortcutLabel : newThreadShortcutLabel
+              }
               newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}
-              showNewThreadInProjectHint={!canReuseCurrentProject}
+              showNewThreadInProjectHint={!focusedGroup && !canReuseCurrentProject}
               searchInputRef={threadSearchInputRef}
               searchQuery={threadSearchQuery}
               onSearchQueryChange={changeThreadSearch}
@@ -4397,30 +4477,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 settleThreads(outline.members.map(threadShellKey));
                               }
                             }}
-                            newThreadDestinations={() =>
-                              threadGroupDestinations({
-                                members: threads.filter(
-                                  (t) => t.group?.id === outline.group.id && t.archivedAt === null,
-                                ),
-                                projectLabel: (projectRef) => {
-                                  const key =
-                                    `${projectRef.environmentId}:${projectRef.projectId}` as const;
-                                  const project = projectByKey.get(key);
-                                  return project &&
-                                    project.archivedAt == null &&
-                                    connectedEnvironmentIds.includes(projectRef.environmentId) &&
-                                    readEnvironmentThreadGroupsEnabled(projectRef.environmentId) &&
-                                    readEnvironmentScope(
-                                      projectRef.environmentId,
-                                      AuthOrchestrationOperateScope,
-                                    )
-                                    ? (projectDisplayNameByKey.get(key) ?? project.title)
-                                    : null;
-                                },
-                                environmentLabel: (environmentId) =>
-                                  environmentLabelById.get(environmentId) ?? null,
-                              })
-                            }
+                            newThreadDestinations={() => groupDestinations(outline.group.id)}
                             onNewThread={(projectRef) => {
                               if (isMobile) setOpenMobile(false);
                               void handleNewThread(projectRef, { group: outline.group });
