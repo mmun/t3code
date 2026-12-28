@@ -273,7 +273,7 @@ import {
   useSidebarOutlines,
 } from "./sidebar/SidebarThreadGroup";
 import { directParent, type GroupMember } from "./sidebar/groupSections";
-import { shelfRowCount } from "./sidebar/groupShelves";
+import { shelfRowCount, useSidebarGroupRows } from "./sidebar/groupShelves";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
@@ -1242,7 +1242,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ? allThreads
       : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId));
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
-  const listedThreads =
+  const promotedThreads =
     promotingDraftThreadKeys.length === 0
       ? threads
       : threads.map((thread) =>
@@ -1250,6 +1250,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ? asLaunchingThread(thread)
             : thread,
         );
+  const {
+    timers,
+    setGroupSnooze,
+    rows: listedThreads,
+    wakeGroups,
+  } = useSidebarGroupRows(threads, promotedThreads);
   const routeRowThreadKey =
     routeThreadRef === null
       ? null
@@ -1549,6 +1555,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeKey: routeRowThreadKey,
     threadKeys: allOrderedThreadKeys,
     settledThreads,
+    timers,
     loadedThreads: threads,
   });
   const pinnedByGroup = pinnedThreadsByGroup(threads);
@@ -2042,6 +2049,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     })();
   };
   const attemptUnsnooze = (threadRef: ScopedThreadRef) => {
+    const groupId = wakeGroups.get(scopedThreadKey(threadRef));
+    if (groupId) {
+      setGroupSnooze(groupId, null);
+      return;
+    }
     void (async () => {
       const result = await unsnoozeThread(threadRef);
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
@@ -2683,6 +2695,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const dragActivationY = dragState?.activationY;
   // What dropping the dragged row on `overId` does. Null when the drop changes nothing.
   const planDrop = (activeKey: string, overId: string) => {
+    if (wakeGroups.has(activeKey)) return null;
     const target = resolveSidebarDropTarget(sidebarListItems, activeKey, overId);
     if (target === null) return null;
     const outline = groupOutlines.get(activeKey);
@@ -3441,6 +3454,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 isPinned,
                 isSettled,
                 isSnoozed,
+                wakesGroup: wakeGroups.has(threadKey),
                 canSnoozeNow: canSnooze(thread, { now: new Date().toISOString() }),
                 isRegeneratingTitle,
                 isRunning: !threadRuntimeCanArchive(thread.runtime),
@@ -4093,6 +4107,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           sortableId={threadKey}
                           contextDrag={isContextDrag}
                           sortableDisabled={
+                            wakeGroups.has(threadKey) ||
                             section === "working" ||
                             renamingThreadKey === threadKey ||
                             !draggableThreadKeys.has(threadKey) ||
@@ -4135,6 +4150,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           }
                           settlementSupported={serverConfigs.has(thread.environmentId)}
                           snoozeSupported={serverConfigs.has(thread.environmentId)}
+                          wakesGroup={wakeGroups.has(threadKey)}
                           pinningSupported={serverConfigs.has(thread.environmentId)}
                           multiplePullRequestsSupported={serverConfigs.has(thread.environmentId)}
                           isPinned={thread.pinnedAt != null}
@@ -4148,7 +4164,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           }
                           sweepAction={actionSweep?.keys.has(threadKey) ? actionSweep.action : null}
                           snoozedUntil={
-                            section === "snoozed" && !outline?.sharedWakeAt
+                            section === "snoozed" &&
+                            (!outline?.sharedWakeAt || outline.groupSnoozed)
                               ? (thread.snoozedUntil ?? null)
                               : null
                           }
@@ -4244,8 +4261,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             }
                             snoozeNow={snoozeNow}
                             timestampFormat={timestampFormat}
-                            onSnooze={(choice) => void snoozeThreads(outline.members, choice)}
+                            onSnooze={(choice) =>
+                              setGroupSnooze(outline.group.id, choice.snoozedUntil)
+                            }
                             onWake={() => {
+                              if (outline.groupSnoozed) {
+                                setGroupSnooze(outline.group.id, null);
+                                return;
+                              }
                               if (!checkThreadOperations(outline.members, true, messages)) return;
                               for (const member of outline.members)
                                 attemptUnsnooze(scopeThreadRef(member.environmentId, member.id));

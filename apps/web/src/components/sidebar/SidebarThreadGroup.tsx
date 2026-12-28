@@ -62,6 +62,7 @@ import {
   MenuItemDetail,
 } from "../ui/menu";
 
+import type { useSidebarGroupRows } from "./groupShelves";
 import { groupMemberKey, groupRows, type GroupMember } from "./groupSections";
 import { useGroupLaunchers, useResolveGroupLaunchers } from "./useGroupLaunchers";
 
@@ -78,6 +79,7 @@ interface Outline {
   readonly active: boolean;
   readonly collapsed: boolean;
   readonly sharedWakeAt: string | null;
+  readonly groupSnoozed: boolean;
 }
 
 /** The group of a heading's row id. Undefined for a thread row. */
@@ -93,12 +95,15 @@ function collapseKey(section: SidebarSection, groupId: string) {
   return section === "active" || section === "pinned" ? groupId : `${section}:${groupId}`;
 }
 
+type GroupTimers = ReturnType<typeof useSidebarGroupRows>["timers"];
+
 // One outline for each group in each section. `toggled` holds collapse keys.
 function sidebarOutlines(
   sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>,
   toggled: ReadonlySet<string>,
   activeKey: string | null,
   settledThreads: readonly Thread[],
+  timers: GroupTimers,
   loadedThreads: readonly Thread[],
 ) {
   const result = new Map<string, Outline>();
@@ -111,6 +116,7 @@ function sidebarOutlines(
   }
   for (const [section, threads] of sections) {
     for (const [groupId, members] of threadGroups(threads)) {
+      const timer = section === "snoozed" ? timers.get(groupId) : undefined;
       const keys = members.map(groupMemberKey);
       const collapsed = toggled.has(collapseKey(section, groupId)) !== startsCollapsed(section);
       const id = `group:${section}:${groupId}`;
@@ -127,10 +133,13 @@ function sidebarOutlines(
         collapsed,
         total: keys.length,
         rows: groupRows({ id, section, members, collapsed, routeKey: activeKey }),
+        groupSnoozed: timer !== undefined,
         sharedWakeAt:
-          section === "snoozed" && members.every((t) => t.snoozedUntil === members[0]!.snoozedUntil)
+          timer?.snoozedUntil ??
+          (section === "snoozed" &&
+          members.every((t) => t.snoozedUntil === members[0]!.snoozedUntil)
             ? (members[0]!.snoozedUntil ?? null)
-            : null,
+            : null),
       };
       for (const key of keys) result.set(key, outline);
     }
@@ -155,6 +164,7 @@ export function useSidebarOutlines(input: {
   readonly threadKeys: readonly string[];
   /** Every loaded settled thread, to tell a group the Settled page shows in part. */
   readonly settledThreads: readonly Thread[];
+  readonly timers: GroupTimers;
   /** Every loaded thread, so a heading finds its group's icon in a closed section. */
   readonly loadedThreads: readonly Thread[];
 }) {
@@ -178,6 +188,7 @@ export function useSidebarOutlines(input: {
     new Set(stored),
     routeKey,
     input.settledThreads,
+    input.timers,
     input.loadedThreads,
   );
   const groupOutlines = new Map([...outlines.values()].map((outline) => [outline.id, outline]));
@@ -252,7 +263,7 @@ export function SidebarThreadGroup(props: {
   const [snoozeGateNowMs, setSnoozeGateNowMs] = useState(0);
   const snoozeGateNow = new Date(snoozeGateNowMs).toISOString();
   let snoozeGateEdgeAt: number | null = null;
-  if (menuOpen && !snoozed) {
+  if (menuOpen && !snoozed && !settled) {
     for (const member of members) {
       const messageAt = Date.parse(member.latestUserMessageAt ?? "");
       if (Number.isNaN(messageAt)) continue;
@@ -278,9 +289,12 @@ export function SidebarThreadGroup(props: {
     const now = new Date();
     setSnoozeGateNowMs(now.getTime());
     setDestinations(props.newThreadDestinations());
-    if (!snoozed) setPresets(resolveSnoozePresets(now, props.timestampFormat, environmentId, m));
+    if (!snoozed && !settled)
+      setPresets(resolveSnoozePresets(now, props.timestampFormat, environmentId, m));
   };
   const sharedWake = props.outline.sharedWakeAt;
+  const wakeLabel = props.outline.groupSnoozed ? gt`Wake group` : gt`Wake snoozed threads`;
+  const canWake = props.outline.groupSnoozed || props.canSettle;
   const { listeners, node, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
     disabled: props.draggable ? SIDEBAR_SORTABLE_DRAG_ENABLED : SIDEBAR_SORTABLE_DRAG_DISABLED,
@@ -391,6 +405,23 @@ export function SidebarThreadGroup(props: {
           menuOpen={menuOpen}
         />
       </button>
+      {snoozed ? (
+        <SharedTooltipTrigger
+          label={wakeLabel}
+          render={
+            <Button
+              size="icon-xs"
+              variant="ghost-muted"
+              className="me-7"
+              aria-label={wakeLabel}
+              disabled={!canWake}
+              onClick={props.onWake}
+            />
+          }
+        >
+          <AlarmClockOffIcon />
+        </SharedTooltipTrigger>
+      ) : null}
       <Menu
         open={menuOpen}
         onOpenChange={(open) => {
@@ -475,16 +506,14 @@ export function SidebarThreadGroup(props: {
             {settled ? <T>Reopen group</T> : <T>Settle group</T>}
           </MenuItem>
           {snoozed ? (
-            <MenuItem disabled={!props.canSettle} onClick={props.onWake}>
+            <MenuItem disabled={!canWake} onClick={props.onWake}>
               <AlarmClockOffIcon />
-              <T>Wake group</T>
+              {wakeLabel}
             </MenuItem>
-          ) : (
+          ) : settled ? null : (
             <MenuSub>
               <MenuSubTrigger
-                disabled={
-                  !props.canSettle || !members.every((t) => canSnooze(t, { now: snoozeGateNow }))
-                }
+                disabled={!members.every((t) => canSnooze(t, { now: snoozeGateNow }))}
               >
                 <ClockIcon />
                 <T>Snooze group</T>

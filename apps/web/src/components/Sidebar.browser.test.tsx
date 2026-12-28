@@ -1783,10 +1783,17 @@ describe("sidebar thread group collapse", () => {
     ).toHaveLength(2);
   });
 
-  // regression: #51884 toggling a group in Snoozed collapsed the same group in Active above it
-  it("expands a group in Snoozed without collapsing it in Active", async () => {
+  it("wakes a group independently of its snoozed threads", async () => {
     using stack = new DisposableStack();
-    for (const key of ["t3code:sidebar:collapsed-groups", "t3code:sidebar:snoozed-expanded"]) {
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
+    for (const key of [
+      "t3code:sidebar:collapsed-groups",
+      "t3code:sidebar:snoozed-expanded",
+      "t3code:sidebar:group-snoozes",
+    ]) {
       const previous = window.localStorage.getItem(key);
       stack.defer(() =>
         previous === null
@@ -1796,9 +1803,17 @@ describe("sidebar thread group collapse", () => {
     }
     window.localStorage.removeItem("t3code:sidebar:collapsed-groups");
     window.localStorage.setItem("t3code:sidebar:snoozed-expanded", "true");
+    window.localStorage.removeItem("t3code:sidebar:group-snoozes");
 
     const proj = project("t3code");
     const group = { id: "shared-group", name: "Shared Group" };
+    const wake = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
+    vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
+    vi.mocked(useOrchestrationCommand).mockReturnValue(wake);
+    stack.defer(() => {
+      vi.mocked(readEnvironmentServerConfigLoaded).mockReset();
+      vi.mocked(useOrchestrationCommand).mockReset();
+    });
     const thread = (id: string, snoozed: boolean) =>
       makeThreadFixture({
         environmentId: proj.environmentId,
@@ -1840,12 +1855,30 @@ describe("sidebar thread group collapse", () => {
 
     const heading = (section: string) =>
       screen.container.querySelector<HTMLButtonElement>(
-        `button[data-sidebar-row="group:${section}:shared-group"]`,
+        `button[data-sidebar-row="group:${section}:shared-group"]:not([inert] *)`,
       )!;
-    await expect.element(heading("snoozed")).toHaveAttribute("aria-expanded", "false");
+    expect(heading("snoozed").getAttribute("aria-expanded")).toBe("false");
     await userEvent.click(heading("snoozed"));
-    await expect.element(heading("snoozed")).toHaveAttribute("aria-expanded", "true");
     expect(heading("active").getAttribute("aria-expanded")).toBe("true");
+    const actions = page.getByRole("button", { name: "Group actions for Shared Group" }).first();
+    await actions.click();
+    await page.getByRole("menuitem", { name: "Snooze group" }).hover();
+    await page.getByRole("menuitem", { name: /^In / }).first().click();
+    await expect.element(heading("snoozed")).toHaveAttribute("aria-expanded", "true");
+    expect(heading("active")).toBeNull();
+    expect(window.localStorage.getItem("t3code:sidebar:group-snoozes")).toContain("shared-group");
+
+    await expect.element(screen.getByText("active-1").first()).toBeVisible();
+    await screen.getByRole("button", { name: "Wake group", exact: true }).first().click();
+    await expect.element(heading("active")).toHaveAttribute("aria-expanded", "true");
+    await expect.element(heading("snoozed")).toHaveAttribute("aria-expanded", "true");
+    expect(wake).not.toHaveBeenCalled();
+    await screen.getByRole("button", { name: "Wake snoozed threads" }).click();
+    await vi.waitFor(() => expect(wake).toHaveBeenCalledTimes(2));
+    expect(wake.mock.calls.map(([command]) => command.input.threadId).sort()).toEqual([
+      "snoozed-1",
+      "snoozed-2",
+    ]);
   });
 });
 

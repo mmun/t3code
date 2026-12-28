@@ -52,6 +52,7 @@ import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "../types";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../test-fixtures";
 import { groupMemberKey, groupRows, launchParent } from "./sidebar/groupSections";
+import { liveTimers, projectGroupRows } from "./sidebar/groupShelves";
 import { partitionThreadList } from "@t3tools/client-runtime/state/thread-list";
 import { resolveSidebarRouteReveal } from "./sidebar/routeReveal";
 
@@ -1175,7 +1176,7 @@ describe("group member presentation", () => {
   });
 });
 
-describe("group attention and ordering", () => {
+describe("group attention and independent snoozes", () => {
   const group = { id: "release", name: "Release" };
   const at = (hour: number) => `2026-06-02T${hour}:00:00.000Z`;
   const make = (id: string, hour: number) =>
@@ -1185,10 +1186,12 @@ describe("group attention and ordering", () => {
   const busy = { ...make("busy", 14), remoteWorking: true };
   const later = { ...make("later", 11), snoozedAt: at(14), snoozedUntil: at(20) };
   const done = { ...make("done", 11), settledOverride: "settled" as const, settledAt: at(13) };
+  const timer = { groupId: group.id, snoozedAt: at(15), snoozedUntil: at(18) };
   const key = inboxActiveOrder().key;
-  const list = (threads: readonly Thread[]) => {
+  const list = (threads: readonly Thread[], snoozes: readonly (typeof timer)[] = []) => {
+    const timers = liveTimers(snoozes, threads, Date.parse(at(16)));
     return partitionThreadList({
-      threads,
+      threads: projectGroupRows(threads, timers).rows,
       now: at(16),
       workingShelfEnabled: true,
       activeMemberKey: key,
@@ -1294,4 +1297,20 @@ describe("group attention and ordering", () => {
       ]);
     },
   );
+  it("parks one group without writing or clearing independent child timers", () => {
+    const threads = [other, older, busy, later, done];
+    const sleeping = list(threads, [timer]);
+    expect(ids(sleeping.snoozedThreads)).toEqual(["older", "busy", "later"]);
+    expect(ids(sleeping.settledThreads)).toEqual(["done"]);
+    expect(older.snoozedUntil).toBeNull();
+    const parked = projectGroupRows(threads, new Map([[group.id, timer]]));
+    expect(parked.rows.find((t) => t.id === later.id)?.snoozedUntil).toBe(at(20));
+    expect(parked.wakeGroups.size).toBe(2);
+    const interrupted = list([other, { ...busy, hasPendingApprovals: true }, later, done], [timer]);
+    expect(ids(interrupted.activeThreads)).toEqual(["busy", "other"]);
+    expect(ids(interrupted.snoozedThreads)).toEqual(["later"]);
+    expect(ids(list([later, done]).snoozedThreads)).toEqual(["later"]);
+    expect(ids(list([done]).settledThreads)).toEqual(["done"]);
+    expect(liveTimers([timer], threads, Date.parse(at(18))).size).toBe(0);
+  });
 });

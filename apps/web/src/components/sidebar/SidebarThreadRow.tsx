@@ -671,8 +671,9 @@ export function SortableThreadRow(
   );
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: sortableId,
-    disabled:
-      sortableDisabled || !canOperateThread
+    disabled: rowProps.wakesGroup
+      ? true
+      : sortableDisabled || !canOperateThread
         ? SIDEBAR_SORTABLE_DRAG_DISABLED
         : SIDEBAR_SORTABLE_DRAG_ENABLED,
     animateLayoutChanges: animateSidebarLayoutChanges,
@@ -929,6 +930,7 @@ type SidebarThreadRowProps = {
   variantAction: SidebarSweepAction;
   settlementSupported: boolean;
   snoozeSupported: boolean;
+  wakesGroup?: boolean | undefined;
   pinningSupported: boolean;
   multiplePullRequestsSupported: boolean;
   isPinned: boolean;
@@ -1325,7 +1327,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // Closing here, not just masking, keeps the menu from reopening when the button returns.
   if (snoozeMenuOpenRaw && !showSnoozeButton) setSnoozeMenuOpen(false);
   const snoozeMenuOpen = snoozeMenuOpenRaw && showSnoozeButton;
-  const wakeLabel = gt`Wake thread now`;
+  const wakeLabel = props.wakesGroup ? gt`Wake group` : gt`Wake thread now`;
   const canAct = variantAction === "unsnooze" ? props.snoozeSupported : props.settlementSupported;
   const hasStatusSlotControls = canAct || showSnoozeButton || hasUnsentDraft;
   const jumpHintLabel = snoozeMenuOpen ? null : props.jumpLabel;

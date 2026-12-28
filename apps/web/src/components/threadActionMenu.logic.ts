@@ -121,6 +121,7 @@ export interface ThreadActionMenuState {
   readonly isSettled: boolean;
   readonly autoSettleEnabled: boolean;
   readonly isSnoozed: boolean;
+  readonly wakesGroup?: boolean;
   readonly canSnoozeNow: boolean;
   readonly isRegeneratingTitle: boolean;
   /** Archive rejects attached providers, so disable it while running. */
@@ -391,7 +392,9 @@ export function buildSidebarThreadMenuItems(
           state.isSnoozed
             ? {
                 id: "unsnooze" as const,
-                label: resolve(msg({ context: "verb, wake a snoozed thread" })`Wake`),
+                label: state.wakesGroup
+                  ? resolve(msg("Wake group"))
+                  : resolve(msg({ context: "verb, wake a snoozed thread" })`Wake`),
               }
             : {
                 id: "snooze" as const,
