@@ -134,12 +134,9 @@ export const outlineSection = (rowId: string) => /^group:([a-z]+):/.exec(rowId)?
 // Snoozed and Settled hold threads set aside, so their groups start collapsed.
 const startsCollapsed = (section: SidebarSection) => section === "snoozed" || section === "settled";
 
-// A saved key is a group toggled away from how its section starts. Pinned and Active cannot
-// list the same group together, so sharing the bare group id preserves the state across
-// pin/unpin and keeps existing saved entries working. Parked shelves keep section-scoped keys
-// so toggling there never collapses or expands the same group above the viewport.
+// Expanding a bottom section's group leaves its Active or Pinned heading alone.
 function collapseKey(section: SidebarSection, groupId: string) {
-  return startsCollapsed(section) ? `${section}:${groupId}` : groupId;
+  return section === "active" || section === "pinned" ? groupId : `${section}:${groupId}`;
 }
 
 // One outline for each group in each section. `toggled` holds collapse keys.

@@ -1629,6 +1629,145 @@ describe("sidebar thread card layout", () => {
 });
 
 describe("sidebar thread group collapse", () => {
+  it("keeps active members as peers and groups working and settled threads on their own shelves", async () => {
+    using stack = new DisposableStack();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
+    const previous = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previous));
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      sidebarWorkingShelfEnabled: true,
+      sidebarRowLayout: {
+        top: ["agents", "title:truncate", "spacer", "time"],
+        middle: [],
+        bottom: ["branch:wide", "spacer", "terminals", "subagents", "pullRequest", "issues"],
+        hidden: ["projectName", "environment:wide", "projectIcon"],
+        keep: [],
+      },
+    });
+    for (const key of [
+      "t3code:sidebar:collapsed-groups",
+      "t3code:sidebar:settled-expanded",
+      "t3code:sidebar:working-expanded",
+    ]) {
+      const initial = window.localStorage.getItem(key);
+      stack.defer(() =>
+        initial === null
+          ? window.localStorage.removeItem(key)
+          : window.localStorage.setItem(key, initial),
+      );
+      window.localStorage.removeItem(key);
+    }
+    const unsettle = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
+    vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
+    vi.mocked(useOrchestrationCommand).mockReturnValue(unsettle);
+    stack.defer(() => {
+      vi.mocked(readEnvironmentServerConfigLoaded).mockReset();
+      vi.mocked(useOrchestrationCommand).mockReset();
+    });
+    const proj = project("demo");
+    const group = { id: "delivery", name: "Release dashboard" };
+    const member = (id: string, title: string) =>
+      makeThreadFixture({
+        id: ThreadId.make(id),
+        title,
+        projectId: proj.id,
+        environmentId: proj.environmentId,
+        group,
+      });
+    const parent = member("lead", "Coordinate release");
+    const child = {
+      ...member("child", "Review navigation"),
+      branch: "feat/sidebar",
+      lineage: {
+        parentThreadId: parent.id,
+        rootThreadId: parent.id,
+        relationshipToParent: "fork" as const,
+      },
+    };
+    const done = {
+      ...member("done", "Update snapshots"),
+      settledOverride: "settled" as const,
+      settledAt: "2026-12-21T14:00:00Z",
+    };
+    const outside = { ...done, id: ThreadId.make("outside"), title: "Archive notes", group: null };
+    const busy = { ...member("busy", "Build desktop"), remoteWorking: true };
+    const blocked = {
+      ...member("blocked", "Confirm rollout"),
+      remoteWorking: true,
+      hasPendingApprovals: true,
+    };
+    const current = scopeThreadRef(parent.environmentId, parent.id);
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([child, busy, done, parent, blocked, outside]);
+    vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([proj.environmentId]));
+    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: current });
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: parent,
+      defaultProjectRef: { environmentId: proj.environmentId, projectId: proj.id },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: current,
+    });
+    await using screen = await render(
+      <SharedTooltipProvider>
+        <SidebarProvider>
+          <div className="flex w-80 min-w-0 flex-col overflow-hidden">
+            <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+          </div>
+        </SidebarProvider>
+      </SharedTooltipProvider>,
+    );
+    const find = (key: string) =>
+      screen.container.querySelector<HTMLElement>(`[data-sidebar-row="${key}"]:not([inert] *)`);
+    const row = (thread: EnvironmentThreadShell) =>
+      find(scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)));
+    const toggle = (section: string) => userEvent.click(find(`shelf:${section}`)!);
+    const header = find("group:active:delivery")!;
+    expect(row(child)?.dataset.sidebarParent).toBe(header.dataset.sidebarRow);
+    expect(row(parent)?.dataset.sidebarParent).toBe(header.dataset.sidebarRow);
+    expect(row(blocked)).not.toBeNull();
+    expect(row(busy)).toBeNull();
+    expect(row(done)).toBeNull();
+    row(child)!.focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(document.activeElement).toBe(header);
+    await userEvent.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(row(blocked));
+    await toggle("working");
+    expect(row(busy)?.dataset.sidebarParent).toBe("group:working:delivery");
+    expect(row(done)).toBeNull();
+    await toggle("settled");
+    expect(row(done)).toBeNull();
+    await userEvent.click(find("group:settled:delivery")!);
+    expect(row(done)?.querySelector('[aria-label="Un-settle thread"]')).not.toBeNull();
+    expect(row(done)?.querySelector('[aria-label="Settle thread"]')).toBeNull();
+    await userEvent.hover(row(done)!);
+    await userEvent.click(
+      row(done)!.querySelector<HTMLElement>('[aria-label="Un-settle thread"]')!,
+    );
+    expect(unsettle).toHaveBeenCalledExactlyOnceWith({
+      environmentId: done.environmentId,
+      input: { threadId: done.id, reason: "user" },
+    });
+    await toggle("working");
+    expect(row(busy)).toBeNull();
+    expect(row(done)).not.toBeNull();
+    await userEvent.click(header);
+    expect(row(parent)).not.toBeNull();
+    expect(row(child)).toBeNull();
+    expect(row(done)?.dataset.sidebarParent).toBe("group:settled:delivery");
+    expect(row(outside)?.dataset.sidebarParent).toBe("shelf:settled");
+    expect(
+      screen.container.querySelectorAll('[data-sidebar-section="settled"][data-thread-item]'),
+    ).toHaveLength(2);
+  });
+
   // regression: #51884 toggling a group in Snoozed collapsed the same group in Active above it
   it("expands a group in Snoozed without collapsing it in Active", async () => {
     using stack = new DisposableStack();

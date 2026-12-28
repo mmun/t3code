@@ -27,6 +27,7 @@ import { adjacentGroupMembers, placePinnedGroups } from "./threadGroups.ts";
 import { effectiveSnoozed } from "./threadSettled.ts";
 import { isShownUnderParent, movedThreadCopyKeys } from "./threadShell.ts";
 import {
+  sortActiveThreadsByKeys,
   sortActiveThreadsByOrderKey,
   sortPinnedThreadsByOrderKey,
   sortSettledThreads,
@@ -211,6 +212,8 @@ export interface PartitionThreadListInput<T extends PartitionableThread> {
   readonly workingShelfEnabled?: boolean | undefined;
   /** Boring mode: sort active threads by user's latest message instead of order key. */
   readonly sortActiveBySend?: boolean | undefined;
+  /** With a shared order, assign each thread to its own section before gathering groups. */
+  readonly activeMemberKey?: ((thread: T) => string) | undefined;
   readonly isWorking?: ((thread: T) => boolean) | undefined;
   readonly inboxReturnAt?: ((thread: T) => number | undefined) | undefined;
   readonly sortSettled?: ((threads: readonly T[]) => readonly T[]) | undefined;
@@ -273,35 +276,47 @@ export function partitionThreadList<T extends PartitionableThread>(
       snoozed: isSnoozed,
       settled: isSettled,
       pinned: isPinned,
-      // A group stays in place while its members work, so its threads never wait in Working.
+      // Decide placement of grouped work together after checking for a pinned sibling.
       working:
         !isSnoozed &&
         !isSettled &&
         !isPinned &&
         workingShelfEnabled &&
-        !thread.group &&
+        (input.activeMemberKey !== undefined || !thread.group) &&
         checkWorking(thread),
     });
     pushToSection(section, thread, pinned, active, working, snoozed, settled);
   }
 
+  const memberKey = input.activeMemberKey;
+  const sortMembers = (rows: readonly T[], key: (thread: T) => string) =>
+    sortActiveThreadsByKeys(rows, new Map(rows.map((t) => [t, key(t)])));
+  // An unpinned sibling follows the pins in its group but keeps its own Active position.
+  const pinCount = pinned.length;
   placePinnedGroups(pinned, active);
+  const followers = memberKey && pinned.length > pinCount ? pinned.splice(pinCount) : [];
+  const pins = input.sortSections?.pinned(pinned) ?? sortPinnedThreadsByOrderKey(pinned);
   const pinnedThreads = adjacentGroupMembers(
-    input.sortSections?.pinned(pinned) ?? sortPinnedThreadsByOrderKey(pinned),
+    memberKey && followers.length ? [...pins, ...sortMembers(followers, memberKey)] : pins,
   );
   // Project folders show flat rows, so hidden groups must not change send order.
-  const activeThreads = input.sortActiveBySend
-    ? sortWorkingThreadsBySend(active)
-    : adjacentGroupMembers(
-        workingShelfEnabled
-          ? sortInboxThreadsByReturn(active, input.inboxReturnAt, visibleThreads)
-          : (input.sortSections?.active(active, visibleThreads) ??
-              sortActiveThreadsByOrderKey(active, undefined, visibleThreads)),
-        true,
-      );
-  const workingThreads = adjacentGroupMembers(sortWorkingThreadsBySend(working), true);
+  let activeThreads: readonly T[];
+  if (input.sortActiveBySend) {
+    activeThreads = sortWorkingThreadsBySend(active);
+  } else if (memberKey) {
+    activeThreads = adjacentGroupMembers(sortMembers(active, memberKey));
+  } else {
+    activeThreads = adjacentGroupMembers(
+      workingShelfEnabled
+        ? sortInboxThreadsByReturn(active, input.inboxReturnAt, visibleThreads)
+        : (input.sortSections?.active(active, visibleThreads) ??
+            sortActiveThreadsByOrderKey(active, undefined, visibleThreads)),
+      true,
+    );
+  }
+  const workingThreads = adjacentGroupMembers(sortWorkingThreadsBySend(working), !memberKey);
   const snoozedByWake = sortSnoozedThreads(snoozed);
-  const snoozedThreads = adjacentGroupMembers(snoozedByWake, true);
+  const snoozedThreads = adjacentGroupMembers(snoozedByWake, !memberKey);
   // Settled stays in settled order: the shelf pages by thread, then gathers each page's groups.
   const settledThreads = (input.sortSettled ?? sortSettledThreads)(settled);
   // Read before grouping: listing groups first can put a later wake on the first row.

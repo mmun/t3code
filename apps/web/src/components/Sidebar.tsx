@@ -52,7 +52,7 @@ import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@t3tools/client-runtime/state/thread-list";
-import { activeSortKeys, sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
+import { activeThreadSortKey, sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
 import {
   pinnedThreadsByGroup,
   threadGroupDestinations,
@@ -272,6 +272,7 @@ import {
   SidebarThreadGroup,
   useSidebarOutlines,
 } from "./sidebar/SidebarThreadGroup";
+import { shelfRowCount } from "./sidebar/groupShelves";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
@@ -463,9 +464,7 @@ function deriveSidebarReorderKeys(input: {
   readonly enabled: boolean;
   readonly threads: readonly EnvironmentThreadShell[];
   readonly activeThreads: readonly EnvironmentThreadShell[];
-  readonly visibleThreads: readonly EnvironmentThreadShell[];
-  readonly workingShelfEnabled: boolean;
-  readonly inboxReturnAt: (thread: EnvironmentThreadShell) => number | undefined;
+  readonly activeMemberKey: (thread: EnvironmentThreadShell) => string;
   readonly draggableThreadKeys: ReadonlySet<string>;
   readonly threadByKey: ReadonlyMap<string, EnvironmentThreadShell>;
   readonly operableEnvironments: ReadonlySet<EnvironmentId>;
@@ -483,12 +482,8 @@ function deriveSidebarReorderKeys(input: {
   const activeKeysById = new Map<string, string | null>(
     input.threads.map((thread) => [threadShellKey(thread), thread.activeOrderKey ?? null] as const),
   );
-  for (const [thread, key] of activeSortKeys(
-    input.activeThreads,
-    input.workingShelfEnabled ? inboxActiveOrder(input.inboxReturnAt) : undefined,
-    input.visibleThreads,
-  )) {
-    activeKeysById.set(threadShellKey(thread), key);
+  for (const thread of input.activeThreads) {
+    activeKeysById.set(threadShellKey(thread), input.activeMemberKey(thread));
   }
   const reorderableKeys = new Set<string>();
   for (const key of input.draggableThreadKeys) {
@@ -641,13 +636,10 @@ function useSidebarThreads(input: {
     olderSettledShelf,
     shelves.listedSettledThreads,
   );
-  const {
-    settledCount,
-    hiddenSettledCount,
-    renderedSettledThreads,
-    visibleSnoozedThreads,
-    visibleWorkingThreads,
-  } = shelves;
+  const { settledCount: settledThreadCount, hiddenSettledCount, renderedSettledThreads } = shelves;
+  const { visibleWorkingThreads, visibleSnoozedThreads } = shelves;
+  // Older pages have no group data yet, so keep the count of unseen threads until they load.
+  const settledCount = settledThreadCount - settledThreads.length + shelfRowCount(settledThreads);
   const projectFolders =
     folderGroups === null
       ? null
@@ -696,7 +688,10 @@ function useSidebarThreads(input: {
   }
   return {
     ...partition,
-    workingShelfEnabled,
+    pinnedThreads,
+    activeThreads,
+    workingThreads,
+    snoozedThreads,
     threads,
     searchableThreads:
       optimisticDrop === null
@@ -741,7 +736,7 @@ function useSidebarThreads(input: {
     orderedThreadKeys: orderedThreads.map(threadShellKey),
     threadByKey: new Map(orderedThreads.map((thread) => [threadShellKey(thread), thread] as const)),
     settledThreadKeys: new Set(settledThreads.map(threadShellKey)),
-    snoozedThreadKeys: new Set(snoozedThreads.map(threadShellKey)),
+    snoozedThreadKeys: new Set(partition.snoozedThreads.map(threadShellKey)),
     sectionByThreadKey,
     pinnedKeys: pinnedThreads.map(threadShellKey),
     activeKeys: activeThreads.map(threadShellKey),
@@ -760,6 +755,10 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
   } = input;
   const preciseNow = new Date().toISOString();
   const inboxObservation = inboxReturns.observe(workingShelfEnabled ? threads : null);
+  const activeMemberKey = workingShelfEnabled
+    ? inboxActiveOrder<EnvironmentThreadShell>(inboxObservation.returnedAt).key
+    : activeThreadSortKey;
+  const isWorking = inboxObservation.isWorking;
   // Availability gates dragging only; sorting stays consistent across clients.
   const partition = partitionThreadList({
     threads,
@@ -768,8 +767,8 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     delegatedUnderParent,
     workingShelfEnabled,
     sortActiveBySend,
-    isWorking: inboxObservation.isWorking,
-    inboxReturnAt: inboxObservation.returnedAt,
+    isWorking,
+    activeMemberKey: sortActiveBySend ? undefined : activeMemberKey,
     sortSettled,
     overrideThread:
       optimisticDrop === null
@@ -805,7 +804,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
                 ? "pinned"
                 : optimisticDrop.section === "settled"
                   ? "settled"
-                  : workingShelfEnabled && !grouped.group && isThreadWorking(projected)
+                  : workingShelfEnabled && isThreadWorking(projected)
                     ? "working"
                     : "active";
             return {
@@ -845,7 +844,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     visibleThreads: partition.visibleThreads,
     searchableThreads: partition.searchableThreads,
     snoozeNow: preciseNow,
-    inboxReturnAt: inboxObservation.returnedAt,
+    activeMemberKey,
   };
 }
 
@@ -1482,9 +1481,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     workingThreads,
     snoozedThreads,
     settledThreads,
-    visibleThreads,
-    inboxReturnAt,
-    workingShelfEnabled,
+    activeMemberKey,
     snoozeNow,
     searchableThreads,
     settledVisibleCount,
@@ -2532,6 +2529,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 {
                   kind: "group" as const,
                   key: outline.id,
+                  anchor: threadShellKey(outline.members[0]!),
                   section,
                   group,
                   ...(outline.collapsed ? { collapsed: true as const } : {}),
@@ -2591,8 +2589,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           item.key +
           (item.kind === "thread" && item.group
             ? ":" + item.group + (item.hidden ? ":hidden" : "")
-            : item.kind === "group" && item.collapsed
-              ? ":collapsed"
+            : item.kind === "group"
+              ? ":" + item.anchor + (item.collapsed ? ":collapsed" : "")
               : ""),
     )
     .join("\n");
@@ -2671,9 +2669,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     enabled: dragState !== null,
     threads: listedThreads,
     activeThreads,
-    visibleThreads,
-    workingShelfEnabled,
-    inboxReturnAt,
+    activeMemberKey,
     draggableThreadKeys,
     threadByKey,
     operableEnvironments,
@@ -4085,6 +4081,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           sortableId={threadKey}
                           contextDrag={isContextDrag}
                           sortableDisabled={
+                            section === "working" ||
                             renamingThreadKey === threadKey ||
                             !draggableThreadKeys.has(threadKey) ||
                             optimisticDrop !== null
@@ -4401,7 +4398,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               marker="working-header"
                               className="mt-auto"
                               label={gt({ context: "sidebar section" })`Working`}
-                              count={workingThreads.length}
+                              count={shelfRowCount(workingThreads)}
                               toggle={{
                                 expanded: workingShelfExpanded,
                                 onToggle: toggleWorkingShelf,
@@ -4416,7 +4413,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               marker="snoozed-header"
                               className={cn(workingThreads.length === 0 && "mt-auto")}
                               label={gt({ context: "sidebar section" })`Snoozed`}
-                              count={snoozedThreads.length}
+                              count={shelfRowCount(snoozedThreads)}
                               toggle={{
                                 expanded: snoozedShelfExpanded,
                                 onToggle: toggleSnoozedShelf,

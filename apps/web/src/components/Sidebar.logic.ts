@@ -236,6 +236,8 @@ export type SidebarListItem =
       readonly key: string;
       readonly section: SidebarSection;
       readonly group: string;
+      /** A pinned member in the Working fold can still hold the group's position. */
+      readonly anchor?: string;
       readonly collapsed?: true;
     }
   | { readonly kind: "marker"; readonly marker: SidebarListMarker };
@@ -271,6 +273,8 @@ type SidebarDropTarget = {
    * always the bounds.
    */
   readonly bounds?: { readonly before: string | null; readonly after: string | null };
+  /** In an Active group, the dragged thread and the members it crosses, in drag direction. */
+  readonly activeGroupRun?: readonly string[];
   /** The member that becomes first in the dragged thread's group once the thread moves. */
   readonly heir?: string;
   /** The members that list above the dropped thread in the group it ends in, in order. */
@@ -288,7 +292,6 @@ const hiddenIn = (item: SidebarListItem | undefined, group: string) =>
  * Where a drag over `overId` puts the dragged row. A thread dropped under a group's heading or
  * between its members joins the group; dropped anywhere else in Pinned or Active, it leaves its
  * group. A heading moves with its members, within its section and never into another group.
- * In Active, groups list above ungrouped threads, so a drop across that line returns null.
  */
 export function resolveSidebarDropTarget(
   items: readonly SidebarListItem[],
@@ -307,6 +310,14 @@ export function resolveSidebarDropTarget(
   const down = overIndex > activeIndex;
   let at = down ? Math.max(activeIndex, overIndex - block.length + 1) : overIndex;
   const prior = rest[at - 1];
+  const withinActiveGroup =
+    active.kind === "thread" &&
+    active.section === "active" &&
+    active.group !== undefined &&
+    over.kind === "thread" &&
+    over.section === "active" &&
+    over.group === active.group &&
+    activeIndex !== overIndex;
   if (active.kind === "group") {
     const host = prior?.kind === "marker" ? undefined : prior?.group;
     if (host !== undefined && inGroup(rest[at], host)) {
@@ -319,7 +330,7 @@ export function resolveSidebarDropTarget(
   } else if (over.kind === "group" && !down) {
     // A collapsed heading takes the drop, whichever member the open thread leaves visible.
     if (over.collapsed || !inGroup(items[overIndex + 1], over.group)) at += 1;
-  } else if (down && over.kind === "thread" && over.group !== undefined) {
+  } else if (!withinActiveGroup && down && over.kind === "thread" && over.group !== undefined) {
     // Below a collapsed group's visible row, the drop lands past the rows it hides.
     while (hiddenIn(rest[at], over.group)) at += 1;
   }
@@ -364,19 +375,6 @@ export function resolveSidebarDropTarget(
           : null;
   const loose = (item: SidebarListItem | undefined) =>
     item?.kind === "thread" && item.group === undefined;
-  const below = moved
-    .slice(at + block.length)
-    .find((item, index, rest) =>
-      item.kind === "marker"
-        ? !item.marker.endsWith("-placeholder")
-        : item.kind === "thread" || inGroup(rest[index + 1], item.group),
-    );
-  // Active lists groups before ungrouped threads, so a row cannot land on the other side of that line.
-  const crosses =
-    group === null
-      ? below?.kind === "group" || (below?.kind === "thread" && !loose(below))
-      : loose(before);
-  if (section === "active" && crosses) return null;
   // The first member of a row's unit: the row itself, or the first member of its group.
   const lead = (index: number, step: 1 | -1): string | null => {
     const item = moved[index];
@@ -388,13 +386,14 @@ export function resolveSidebarDropTarget(
         ? lead(index + step, step)
         : null;
     }
-    // In Active, a unit is bounded only by units of its own kind.
-    if (section === "active" && loose(item) === (group !== null)) return lead(index + step, step);
     if (loose(item)) return item.key;
     let first = index;
     while (inGroup(moved[first - 1], item.group!)) first -= 1;
     if (item.kind === "group") first += 1;
     const member = moved[first];
+    const heading = moved[first - 1];
+    if (heading?.kind === "group" && heading.anchor && heading.anchor !== activeKey)
+      return heading.anchor;
     // A heading that lost its only member to this drag has no unit.
     return inGroup(member, item.group!) ? sidebarListItemId(member!) : lead(index + step, step);
   };
@@ -408,9 +407,16 @@ export function resolveSidebarDropTarget(
     !(group === active.group && before?.kind === "group")
       ? sidebarListItemId(next!)
       : undefined;
+  const activeGroupRun = withinActiveGroup
+    ? (down
+        ? items.slice(activeIndex, overIndex + 1)
+        : items.slice(overIndex, activeIndex + 1).reverse()
+      ).map(sidebarListItemId)
+    : undefined;
   let top = at;
   if (joins) while (inGroup(moved[top - 1], group)) top -= 1;
   return {
+    ...(activeGroupRun ? { activeGroupRun } : {}),
     ...(heir === undefined ? {} : { heir }),
     ...(joins ? { above: moved.slice(top, at).map(sidebarListItemId) } : {}),
     ...(at === activeIndex && group === own ? { stays: true as const } : {}),
@@ -573,7 +579,14 @@ export function planSidebarThreadDrop(input: {
   readonly supportsSettlement?: boolean;
   readonly target: Pick<
     SidebarDropTarget,
-    "section" | "pinnedOrder" | "activeOrder" | "bounds" | "heir" | "above" | "stays"
+    | "section"
+    | "pinnedOrder"
+    | "activeOrder"
+    | "bounds"
+    | "heir"
+    | "above"
+    | "stays"
+    | "activeGroupRun"
   >;
   readonly pinnedOrder: readonly string[];
   readonly pinnedKeysById: ReadonlyMap<string, string | null | undefined>;
@@ -605,6 +618,24 @@ export function planSidebarThreadDrop(input: {
     keysById: ReadonlyMap<string, string | null | undefined>,
   ) => {
     if (!writable.has(activeKey)) return null;
+    if (target.activeGroupRun) {
+      // Rotate the occupied positions. A midpoint between siblings could cross an
+      // unrelated thread that sits between them in flat view.
+      const run = target.activeGroupRun;
+      const assignments = [];
+      let previous = run.at(-1)!;
+      for (const id of run) {
+        const orderKey = keysById.get(previous);
+        if (orderKey == null || !writable.has(id)) return null;
+        assignments.push({ id, orderKey });
+        previous = id;
+      }
+      // Equal return timestamps have no distinct positions to exchange. In
+      // that case, let the usual drop bounds allocate a new position.
+      if (new Set(assignments.map(({ orderKey }) => orderKey)).size === run.length) {
+        return assignments;
+      }
+    }
     if (target.bounds) {
       // A group sits at its first member. The next member takes that key, so the group stays put.
       // In Pinned the next member can be unpinned: the key pins it, and the group stays pinned.

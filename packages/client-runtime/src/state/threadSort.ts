@@ -554,7 +554,13 @@ export function sortActiveThreadsByOrderKey<T extends ActiveOrderRow>(
   context?: readonly T[],
 ): T[] {
   if (threads.length < 2) return [...threads];
-  const keys = activeSortKeys(threads, order, context);
+  return sortActiveThreadsByKeys(threads, activeSortKeys(threads, order, context));
+}
+
+export function sortActiveThreadsByKeys<T extends ActiveOrderRow>(
+  threads: readonly T[],
+  keys: ReadonlyMap<T, string>,
+): T[] {
   return [...threads].sort((left, right) => {
     const leftKey = keys.get(left)!;
     const rightKey = keys.get(right)!;

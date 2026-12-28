@@ -53,6 +53,13 @@ On web and desktop, drag a thread in **Active** to change its position. When a t
 
 ### Thread groups (beta)
 
+**Personal desktop frontend**
+
+- Groups share Active with single threads. The most recent member needing attention determines the group’s position. Drag a heading to reorder the group. A new return can move the group back up without expanding it. Pinned groups stay in Pinned.
+- **Working**, **Snoozed** and **Settled** stay at the bottom of the sidebar. Each section groups its own members. Collapsing one heading leaves the same group in the other sections alone.
+
+Restore the standard sidebar with **View → Restore Bundled Frontend**. The following describes the bundled client.
+
 Enable **Settings → Labs → Thread groups** for each machine. The setting belongs to the machine, so web, desktop, and mobile all follow it. A group keeps threads with a shared goal together in the sidebar. Its threads can be in different projects and on different machines.
 
 **Add to group** and **Move to group** hide a group once all its threads are settled. Reopen a thread to list the group again. Typing a listed group's name joins it. Typing a settled group's name creates a separate group.

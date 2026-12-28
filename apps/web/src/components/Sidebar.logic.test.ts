@@ -2,6 +2,7 @@ import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import {
   isThreadWorking as isSidebarThreadWorking,
+  inboxActiveOrder,
   sortInboxThreadsByReturn,
 } from "@t3tools/client-runtime/state/thread-inbox";
 import * as DateTime from "effect/DateTime";
@@ -50,6 +51,7 @@ import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "../types";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../test-fixtures";
+import { partitionThreadList } from "@t3tools/client-runtime/state/thread-list";
 import { resolveSidebarRouteReveal } from "./sidebar/routeReveal";
 
 const localEnvironmentId = EnvironmentId.make("environment-local");
@@ -634,10 +636,10 @@ describe("Working shelf (beta)", () => {
       ];
       // Groups sit at their first member, so the row order does not follow the keys.
       const keysById = new Map([
-        ["a", "b"],
+        ["a", "n"],
         ["g1", "d"],
         ["g2", "p"],
-        ["b", "h"],
+        ["b", "q"],
         ["h1", "m"],
         ["c", "t"],
       ]);
@@ -658,13 +660,13 @@ describe("Working shelf (beta)", () => {
           activeSection: "active",
           target,
           pinnedOrder: [],
-          activeOrder: ["a", "g1", "g2", "b", "h1", "c"],
+          activeOrder: ["g1", "g2", "h1", "a", "b", "c"],
           pinnedKeysById: new Map(),
           activeKeysById: keysById,
           reorderableKeys: writable,
         });
-        // The neighbor rows can hold keys out of order. Only the thread is written, plus the
-        // member that takes over as first in the group it led.
+        // Both members take a new position for a swap. Leaving the group also
+        // writes the member taking over its first position.
         const assignments = plan.kind === "move-active" ? plan.assignments : [];
         expect(assignments.map(({ id }) => id)).toEqual(drag === "g1" ? ["g1", "g2"] : [drag]);
         const keys = new Map([...keysById, ...assignments.map((a) => [a.id, a.orderKey] as const)]);
@@ -681,7 +683,6 @@ describe("Working shelf (beta)", () => {
             const id = groups.get(key);
             return { key, group: id === undefined ? null : { id, name: id } };
           }),
-          true,
         );
         expect(listed.map(({ key }) => key)).toEqual(target.activeOrder);
       });
@@ -706,10 +707,53 @@ describe("Working shelf (beta)", () => {
         });
       });
 
+      it("keeps folded work out of a swap and refuses to move an offline member", () => {
+        const rows = [
+          marker("pinned-divider"),
+          heading("G"),
+          member("g1", "G"),
+          member("g2", "G"),
+          member("busy", "G", true),
+        ];
+        const target = resolveSidebarDropTarget(rows, "g1", "g2")!;
+        expect(target.activeOrder).toEqual(["g2", "g1", "busy"]);
+        const swap = (available: string[], secondKey: string) =>
+          planSidebarThreadDrop({
+            activeKey: "g1",
+            activeSection: "active",
+            target,
+            pinnedOrder: [],
+            activeOrder: ["g1", "g2", "busy"],
+            pinnedKeysById: new Map(),
+            activeKeysById: new Map([
+              ["g1", "d"],
+              ["g2", secondKey],
+              ["busy", "z"],
+            ]),
+            reorderableKeys: new Set(available),
+          });
+        expect(swap(["g1"], "p")).toEqual({ kind: "none" });
+        expect(swap(["g1", "g2"], "p")).toMatchObject({
+          assignments: [
+            { id: "g1", orderKey: "p" },
+            { id: "g2", orderKey: "d" },
+          ],
+        });
+        const tied = swap(["g1", "g2"], "d");
+        expect(tied.kind).toBe("move-active");
+        if (tied.kind === "move-active") expect(tied.assignments[0]!.orderKey > "d").toBe(true);
+      });
+
       it("moves a group as one block, past another group and never into it", () => {
         expect(resolveSidebarDropTarget(grouped, "heading:G", "s1")).toBeNull();
-        expect(resolveSidebarDropTarget(grouped, "heading:G", "b")).toBeNull();
-        expect(resolveSidebarDropTarget(grouped, "g1", "heading:G")).toBeNull();
+        expect(resolveSidebarDropTarget(grouped, "heading:G", "b")).toMatchObject({
+          activeOrder: ["h1", "a", "b", "g1", "g2", "c"],
+          bounds: { before: "b", after: "c" },
+        });
+        expect(resolveSidebarDropTarget(grouped, "g1", "heading:G")).toMatchObject({
+          group: null,
+          bounds: { before: null, after: "g2" },
+        });
         const open = grouped.map((item, index) =>
           index === 5 ? heading("H") : index === 6 ? member("h1", "H") : item,
         );
@@ -829,8 +873,10 @@ describe("Working shelf (beta)", () => {
           reorderableKeys: writable,
         })!.map(({ orderKey }) => orderKey);
         expect(first! < keysById.get("g1")!).toBe(true);
-        // An ungrouped thread stays below every group.
-        expect(resolveSidebarDropTarget(listed, "c", top)).toBeNull();
+        expect(resolveSidebarDropTarget(listed, "c", top)).toMatchObject({
+          activeOrder: ["c", "g1", "g2", "h1", "a", "b"],
+          bounds: { before: null, after: "g1" },
+        });
       });
     });
 
@@ -1097,4 +1143,125 @@ describe("applySidebarThreadDrop", () => {
       ),
     ).toEqual(["b1", "a2"]);
   });
+});
+
+describe("group attention and ordering", () => {
+  const group = { id: "release", name: "Release" };
+  const at = (hour: number) => `2026-06-02T${hour}:00:00.000Z`;
+  const make = (id: string, hour: number) =>
+    makeThread({ id: ThreadId.make(id), createdAt: at(hour), group });
+  const other = { ...make("other", 12), group: null };
+  const older = make("older", 10);
+  const busy = { ...make("busy", 14), remoteWorking: true };
+  const later = { ...make("later", 11), snoozedAt: at(14), snoozedUntil: at(20) };
+  const done = { ...make("done", 11), settledOverride: "settled" as const, settledAt: at(13) };
+  const key = inboxActiveOrder().key;
+  const list = (threads: readonly Thread[]) => {
+    return partitionThreadList({
+      threads,
+      now: at(16),
+      workingShelfEnabled: true,
+      activeMemberKey: key,
+    });
+  };
+  const ids = (rows: readonly { id: string }[]) => rows.map((row) => row.id);
+  it("uses only ready members to place a group and respects a drag until its next return", () => {
+    expect(ids(list([other, busy, older]).activeThreads)).toEqual(["other", "older"]);
+    const blocked = { ...busy, hasPendingApprovals: true };
+    expect(ids(list([other, blocked, older]).activeThreads)).toEqual(["busy", "older", "other"]);
+    const working = list([other, busy, later, done]);
+    expect(ids(working.activeThreads)).toEqual(["other"]);
+    expect(ids(working.workingThreads)).toEqual(["busy"]);
+    expect(ids(working.snoozedThreads)).toEqual(["later"]);
+    expect(ids(working.settledThreads)).toEqual(["done"]);
+    const pinned = { ...busy, pinnedAt: at(14) };
+    expect(ids(list([other, pinned, older]).pinnedThreads)).toEqual(["busy", "older"]);
+    const assignments = planSidebarGroupMove({
+      members: [blocked.id, older.id],
+      target: { section: "active", bounds: { before: other.id, after: null } },
+      keysById: new Map([other, blocked, older].map((t) => [t.id, key(t)])),
+      reorderableKeys: new Set([blocked.id, older.id]),
+    })!;
+    const moved = [blocked, older].map((thread, index) => ({
+      ...thread,
+      activeOrderAt: at(15),
+      activeOrderKey: assignments[index]!.orderKey,
+    }));
+    expect(ids(list([other, ...moved]).activeThreads)).toEqual(["other", "busy", "older"]);
+    expect(
+      ids(list([other, moved[0]!, { ...moved[1]!, unsettledAt: at(16) }]).activeThreads),
+    ).toEqual(["older", "busy", "other"]);
+  });
+  it.each([
+    ["C", "B", "BCA"],
+    ["C", "A", "BAC"],
+    ["A", "C", "ACB"],
+    ["A", "B", "CAB"],
+  ])(
+    "keeps outside threads in their flat positions when dragging %s over %s",
+    (drag, over, expected) => {
+      const original = [make("C", 14), make("B", 13), make("A", 12)];
+      const outside = ["14:30", "13:30", "13:01", "12:30", "11:30"].map((time) => ({
+        ...other,
+        id: ThreadId.make(time),
+        createdAt: `2026-06-02T${time}:00.000Z`,
+      }));
+      const all = [...original, ...outside];
+      const items: SidebarListItem[] = [
+        { kind: "marker", marker: "pinned-divider" },
+        { kind: "thread", section: "active", key: "14:30" },
+        { kind: "group", key: "heading", section: "active", group: group.id, anchor: "C" },
+        ...original.map(({ id }) => ({
+          kind: "thread" as const,
+          key: id,
+          section: "active" as const,
+          group: group.id,
+        })),
+        ...outside
+          .slice(1)
+          .map(({ id }) => ({ kind: "thread" as const, section: "active" as const, key: id })),
+      ];
+      const target = resolveSidebarDropTarget(items, drag, over)!;
+      const plan = planSidebarThreadDrop({
+        activeKey: drag,
+        activeSection: "active",
+        target,
+        pinnedOrder: [],
+        activeOrder: ids(list(all).activeThreads),
+        activeKeysById: new Map(all.map((thread) => [thread.id, key(thread)])),
+        pinnedKeysById: new Map(),
+        reorderableKeys: new Set(ids(all)),
+      });
+      expect(plan.kind).toBe("move-active");
+      if (plan.kind !== "move-active") return;
+      expect(ids(plan.assignments).sort()).toEqual(
+        ids(original)
+          .filter((id, i) => id !== expected[i])
+          .sort(),
+      );
+      const moved = original.map((thread) => {
+        const assignment = plan.assignments.find((item) => item.id === thread.id);
+        return assignment
+          ? { ...thread, activeOrderAt: at(15), activeOrderKey: assignment.orderKey }
+          : thread;
+      });
+      expect(ids(list(moved).activeThreads).join("")).toBe(expected);
+      const flat = [...moved, ...outside].map((t) => ({ ...t, group: null }));
+      expect(ids(list(flat).activeThreads)).toEqual([
+        "14:30",
+        expected[0],
+        "13:30",
+        "13:01",
+        expected[1],
+        "12:30",
+        expected[2],
+        "11:30",
+      ]);
+      const returned = moved.map((t) => (t.id === drag ? { ...t, unsettledAt: at(16) } : t));
+      expect(ids(list(returned).activeThreads)).toEqual([
+        drag,
+        ...[...expected].filter((id) => id !== drag),
+      ]);
+    },
+  );
 });
