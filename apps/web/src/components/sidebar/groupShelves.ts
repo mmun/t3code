@@ -34,7 +34,11 @@ export function liveTimers(timers: readonly Timer[], threads: readonly Thread[],
   return live;
 }
 
-export function useSidebarGroupRows(threads: readonly Thread[], promoted: readonly Thread[]) {
+export function useSidebarGroupRows(
+  threads: readonly Thread[],
+  promoted: readonly Thread[],
+  flat: boolean,
+) {
   const [timers, setTimers] = useLocalStorage("t3code:sidebar:group-snoozes", EMPTY_TIMERS, Timers);
   const clock = useSnoozeWakeClock(timers);
   const live = liveTimers(timers, threads, clock);
@@ -61,13 +65,17 @@ export function useSidebarGroupRows(threads: readonly Thread[], promoted: readon
       return next;
     });
   };
-  return { timers: live, setGroupSnooze, ...projectGroupRows(promoted, live) };
+  return { timers: live, setGroupSnooze, ...projectGroupRows(promoted, live, flat) };
 }
 
 /** Apply a group timer to the displayed rows only. Individual snoozes survive waking the group. */
-export function projectGroupRows(threads: readonly Thread[], timers: ReadonlyMap<string, Timer>) {
+export function projectGroupRows(
+  threads: readonly Thread[],
+  timers: ReadonlyMap<string, Timer>,
+  flat: boolean,
+) {
   const wakeGroups = new Map<string, string>();
-  if (!timers.size) return { rows: threads, wakeGroups };
+  if (!flat && !timers.size) return { rows: threads, wakeGroups };
   const rows = threads.map((thread) => {
     if (!thread.group) return thread;
     const timer = timers.get(thread.group.id);
@@ -79,11 +87,12 @@ export function projectGroupRows(threads: readonly Thread[], timers: ReadonlyMap
       wakeGroups.set(groupMemberKey(thread), timer.groupId);
       return {
         ...thread,
+        group: flat ? null : thread.group,
         snoozedAt: timer.snoozedAt,
         snoozedUntil: timer.snoozedUntil,
       };
     }
-    return thread;
+    return flat ? { ...thread, group: null } : thread;
   });
   return { rows, wakeGroups };
 }

@@ -1191,7 +1191,7 @@ describe("group attention and independent snoozes", () => {
   const list = (threads: readonly Thread[], snoozes: readonly (typeof timer)[] = []) => {
     const timers = liveTimers(snoozes, threads, Date.parse(at(16)));
     return partitionThreadList({
-      threads: projectGroupRows(threads, timers).rows,
+      threads: projectGroupRows(threads, timers, false).rows,
       now: at(16),
       workingShelfEnabled: true,
       activeMemberKey: key,
@@ -1279,7 +1279,7 @@ describe("group attention and independent snoozes", () => {
           : thread;
       });
       expect(ids(list(moved).activeThreads).join("")).toBe(expected);
-      const flat = [...moved, ...outside].map((t) => ({ ...t, group: null }));
+      const flat = projectGroupRows([...moved, ...outside], new Map(), true).rows;
       expect(ids(list(flat).activeThreads)).toEqual([
         "14:30",
         expected[0],
@@ -1297,15 +1297,37 @@ describe("group attention and independent snoozes", () => {
       ]);
     },
   );
+  it("keeps manual positions and individual pins when projecting a group into flat view", () => {
+    const first = {
+      ...make("newest", 14),
+      activeOrderAt: at(15),
+      activeOrderKey: key(make("below", 11)),
+    };
+    const last = { ...older, activeOrderAt: at(15), activeOrderKey: key(make("above", 13)) };
+    const flat = (threads: readonly Thread[]) =>
+      list(projectGroupRows(threads, new Map(), true).rows);
+    expect(ids(list([first, other, last]).activeThreads)).toEqual(["older", "newest", "other"]);
+    expect(ids(flat([first, other, last]).activeThreads)).toEqual(["older", "other", "newest"]);
+    const pin = { ...first, pinnedAt: at(15), pinOrderKey: "b" };
+    const follower = make("follower", 12);
+    expect(ids(list([pin, follower, last]).pinnedThreads)).toEqual(["newest", "older", "follower"]);
+    const mixed = flat([pin, other, last]);
+    expect(ids(mixed.pinnedThreads)).toEqual(["newest"]);
+    expect(ids(mixed.activeThreads)).toEqual(["older", "other"]);
+    const both = flat([pin, other, { ...last, pinnedAt: at(15), pinOrderKey: "a" }]);
+    expect(ids(both.pinnedThreads)).toEqual(["older", "newest"]);
+    expect(first.group).toBe(group);
+  });
   it("parks one group without writing or clearing independent child timers", () => {
     const threads = [other, older, busy, later, done];
     const sleeping = list(threads, [timer]);
     expect(ids(sleeping.snoozedThreads)).toEqual(["older", "busy", "later"]);
     expect(ids(sleeping.settledThreads)).toEqual(["done"]);
     expect(older.snoozedUntil).toBeNull();
-    const parked = projectGroupRows(threads, new Map([[group.id, timer]]));
-    expect(parked.rows.find((t) => t.id === later.id)?.snoozedUntil).toBe(at(20));
-    expect(parked.wakeGroups.size).toBe(2);
+    const flat = projectGroupRows(threads, new Map([[group.id, timer]]), true);
+    expect(flat.rows.every((t) => !t.group)).toBe(true);
+    expect(flat.rows.find((t) => t.id === later.id)?.snoozedUntil).toBe(at(20));
+    expect(flat.wakeGroups.size).toBe(2);
     const interrupted = list([other, { ...busy, hasPendingApprovals: true }, later, done], [timer]);
     expect(ids(interrupted.activeThreads)).toEqual(["busy", "other"]);
     expect(ids(interrupted.snoozedThreads)).toEqual(["later"]);

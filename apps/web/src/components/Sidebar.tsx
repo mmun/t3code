@@ -81,7 +81,14 @@ import {
 } from "@t3tools/client-runtime/environment";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 
-import { ChevronDownIcon, ListFilterIcon, PlusIcon, XIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  ListFilterIcon,
+  ListIcon,
+  ListTreeIcon,
+  PlusIcon,
+  XIcon,
+} from "lucide-react";
 import {
   memo,
   useEffect,
@@ -278,7 +285,7 @@ import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrom
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
-import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
+import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
 import {
   composerDraftHasUserContent,
@@ -1250,12 +1257,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ? asLaunchingThread(thread)
             : thread,
         );
+  const [flatPreference, setFlatPreference] = useLocalStorage(
+    "t3code:sidebar:flat-view",
+    false,
+    Schema.Boolean,
+  );
+  const flatView = flatPreference && !boringSidebarEnabled;
   const {
     timers,
     setGroupSnooze,
     rows: listedThreads,
     wakeGroups,
-  } = useSidebarGroupRows(threads, promotedThreads);
+  } = useSidebarGroupRows(threads, promotedThreads, flatView);
   const routeRowThreadKey =
     routeThreadRef === null
       ? null
@@ -2644,6 +2657,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Cache on both fields so layout-key changes trigger the effect even when animate is unchanged.
   const listMotionPass = { layoutKey: listMotionLayoutKey, animate: listMotionAnimate };
   const shelfLayoutKey = [
+    flatView,
     workingShelfExpanded,
     snoozedShelfExpanded,
     settledShelfExpanded,
@@ -2760,6 +2774,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const to = target.group === null ? null : groupOutlinesByGroup.get(target.group)?.group;
     // A thread that comes back from Snoozed or Settled keeps its group wherever it lands.
     const group =
+      flatView ||
       to === undefined ||
       target.group === from ||
       (listed !== "pinned" && listed !== "active") ||
@@ -3448,7 +3463,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 ),
                 canTriage: threadTriagePermitted(threadRef.environmentId),
                 ...(readEnvironmentThreadGroupsEnabled(thread.environmentId)
-                  ? { grouped: !!thread.group }
+                  ? {
+                      grouped: flatView
+                        ? threads.some((t) => !!t.group && threadShellKey(t) === threadKey)
+                        : !!thread.group,
+                    }
                   : {}),
                 branch: thread.branch ?? null,
                 isPinned,
@@ -3846,6 +3865,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   onOpenProjectSettings={openProjectSettings}
                   onOpenAddProject={openAddProjectCommandPalette}
                 />
+              }
+              viewToggle={
+                !boringSidebarEnabled && (flatView || threads.some((thread) => !!thread.group)) ? (
+                  <SidebarHeaderIconButton
+                    label={gt`Flat view`}
+                    tooltip={flatView ? gt`Thread groups` : gt`Flat view`}
+                    aria-pressed={flatView}
+                    onClick={() => setFlatPreference(!flatView)}
+                  >
+                    {flatView ? <ListTreeIcon /> : <ListIcon />}
+                  </SidebarHeaderIconButton>
+                ) : null
               }
               onNewThread={handleNewThreadClick}
               newThreadDisabled={projects.length === 0}

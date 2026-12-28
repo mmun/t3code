@@ -1652,6 +1652,7 @@ describe("sidebar thread group collapse", () => {
       "t3code:sidebar:collapsed-groups",
       "t3code:sidebar:settled-expanded",
       "t3code:sidebar:working-expanded",
+      "t3code:sidebar:flat-view",
     ]) {
       const initial = window.localStorage.getItem(key);
       stack.defer(() =>
@@ -1783,7 +1784,7 @@ describe("sidebar thread group collapse", () => {
     ).toHaveLength(2);
   });
 
-  it("wakes a group independently of its snoozed threads", async () => {
+  it("groups snoozed members on their shelf and restores the outline after flat view", async () => {
     using stack = new DisposableStack();
     const style = document.createElement("style");
     style.textContent = appCss;
@@ -1792,6 +1793,7 @@ describe("sidebar thread group collapse", () => {
     for (const key of [
       "t3code:sidebar:collapsed-groups",
       "t3code:sidebar:snoozed-expanded",
+      "t3code:sidebar:flat-view",
       "t3code:sidebar:group-snoozes",
     ]) {
       const previous = window.localStorage.getItem(key);
@@ -1803,6 +1805,7 @@ describe("sidebar thread group collapse", () => {
     }
     window.localStorage.removeItem("t3code:sidebar:collapsed-groups");
     window.localStorage.setItem("t3code:sidebar:snoozed-expanded", "true");
+    window.localStorage.removeItem("t3code:sidebar:flat-view");
     window.localStorage.removeItem("t3code:sidebar:group-snoozes");
 
     const proj = project("t3code");
@@ -1860,6 +1863,16 @@ describe("sidebar thread group collapse", () => {
     expect(heading("snoozed").getAttribute("aria-expanded")).toBe("false");
     await userEvent.click(heading("snoozed"));
     expect(heading("active").getAttribute("aria-expanded")).toBe("true");
+    const flat = screen.getByRole("button", { name: "Flat view" });
+    await userEvent.click(flat);
+    await expect.element(flat).toHaveAttribute("aria-pressed", "true");
+    expect(heading("active")).toBeNull();
+    expect(heading("snoozed")).toBeNull();
+    await expect.element(screen.getByText("snoozed-1").first()).toBeVisible();
+    await userEvent.click(flat);
+    await expect.element(flat).toHaveAttribute("aria-pressed", "false");
+    expect(heading("active").getAttribute("aria-expanded")).toBe("true");
+    await expect.element(heading("snoozed")).toHaveAttribute("aria-expanded", "true");
     const actions = page.getByRole("button", { name: "Group actions for Shared Group" }).first();
     await actions.click();
     await page.getByRole("menuitem", { name: "Snooze group" }).hover();
