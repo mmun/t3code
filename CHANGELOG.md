@@ -1,106 +1,119 @@
-# Sidebar changelog
+# mmun's T3 Code fork
 
-An unofficial fork of [T3 Code v0.1.18](https://github.com/pingdotgg/t3code/releases/tag/v0.1.18), independent of T3 Tools, Inc. [Browse the source](https://github.com/mmun/t3code/tree/personal/group-sidebar).
+[Install](https://mmun.github.io/t3code/#install) · [Changelog](https://mmun.github.io/t3code/#changelog)
 
-Personal desktop frontend · v0.1.18 → [5d161e0ca69](https://github.com/mmun/t3code/commit/5d161e0ca69624a9a670d2372e15ede247885413) · December 29, 2026
+## Changelog
 
-## Thread groups in the sidebar
+### Thread groups in the sidebar
 
-Groups now share the Active list with single threads. Follow a member into Working, check what needs your attention, or focus one group across projects.
+Running threads move to Working. Threads waiting for you stay in Active. Each section has its own group headings, so you can collapse a group in one section and leave it open in another.
 
-| T3 Code v0.1.18 | Personal sidebar |
+| T3 Code v0.1.18 | This fork |
 | --- | --- |
-| ![T3 Code v0.1.18](screenshots/before-sidebar.png) | ![Personal sidebar](screenshots/after-sidebar.png) |
-| Groups appear first. Build desktop stays under Release dashboard while it runs. | Find Build desktop in Working. The group picker sits above Search. |
+| ![T3 Code v0.1.18](screenshots/before-sidebar.png) | ![This fork](screenshots/after-sidebar.png) |
+| Build desktop appears alongside threads waiting for review. | Build desktop moves to Working under Release dashboard. |
 
-## 01 · Order groups alongside single threads
+### Sidebar and groups
+
+#### Move groups between threads
 
 [f2e916a7710](https://github.com/mmun/t3code/commit/f2e916a77108ca29873c9754689290b51d9c84d3)
 
-Each thread goes to its own section. The most recent member needing attention sets the group’s position in Active. Drag a heading to move the group or reorder its members without shifting unrelated threads.
+Drag a group heading to place it anywhere in Active. Reorder threads inside a group without moving other threads. A new request for attention can bring the group back to the top.
 
-| Bundled sidebar | Shared order |
+| Before | After |
 | --- | --- |
-| ![Bundled sidebar](screenshots/before-sidebar.png) | ![Shared order](screenshots/step1-sidebar.png) |
-| Build desktop is mixed in with work waiting for you. | Working has its own Release dashboard heading. The same group can expand independently in each section. |
+| ![Before](screenshots/before-sidebar.png) | ![After](screenshots/step1-sidebar.png) |
+| Triage support queue follows both groups. | Triage support queue comes first in Active. |
 
-## 02 · Use your row layout inside groups
+#### Use one layout for every thread
 
 [d852c9843ac](https://github.com/mmun/t3code/commit/d852c9843acf3a0f267d36073d599bc09f34e927)
 
-Grouped threads follow Appearance → Sidebar thread rows. A single tree line connects visible members and stops at the last row. Keyboard navigation follows those same rows.
+Choose which details to show in Settings → Appearance → Sidebar thread rows. The same settings now apply inside groups.
 
-| Compact group rows | Configured rows |
+| Before | After |
 | --- | --- |
-| ![Compact group rows](screenshots/step1-sidebar.png) | ![Configured rows](screenshots/step2-sidebar.png) |
-| Grouped rows use a separate compact layout. | Rows show timestamps and the Approval label alongside the branch details. |
+| ![Before](screenshots/step1-sidebar.png) | ![After](screenshots/step2-sidebar.png) |
+| A shield marks the request on Confirm rollout. | The row also shows the Approval label. |
 
-## 03 · See who started a thread
+#### Find the parent of a thread
 
 [a7718ffb273](https://github.com/mmun/t3code/commit/a7718ffb2733cd3f8a97b4e948c42128e7e789c5)
 
-Hover a thread to see its parent when available. Members stay at the same indentation, so you can move a child independently of its parent.
+Hover over a grouped thread to see which thread started it. You can still move either thread independently.
 
-| Thread details | Parent context |
+| Before | After |
 | --- | --- |
-| ![Thread details](screenshots/step2-parent.png) | ![Parent context](screenshots/step3-parent.png) |
-| Hovering Review navigation shows the project and branch. | The tooltip also names Coordinate release as its parent. |
+| ![Before](screenshots/step2-parent.png) | ![After](screenshots/step3-parent.png) |
+| Review navigation shows its project and branch. | The tooltip names Coordinate release as its parent. |
 
-## 04 · See what needs a response
+#### See which groups need a response
 
 [b5c90b9c3c8](https://github.com/mmun/t3code/commit/b5c90b9c3c8c8ec8255cfcde008a0f6c8f4f98b2)
 
-Group headings summarize the threads in that section. Requests for input and approval come first. Hover the icons or total for a breakdown. Pull requests remain on individual rows.
+Group headings show requests for input and approval first. Hover over the icons or the total to see how many threads are in each state.
 
-| Member total | Status breakdown |
+| Before | After |
 | --- | --- |
-| ![Member total](screenshots/step3-sidebar.png) | ![Status breakdown](screenshots/step4-counts.png) |
-| The heading gives a total for Release dashboard. | The tooltip separates the waiting approval from the two idle threads. |
+| ![Before](screenshots/step3-sidebar.png) | ![After](screenshots/step4-counts.png) |
+| Release dashboard shows a total of three threads. | One needs approval and two are idle. |
 
-## 05 · Pause a group on this desktop
+#### Snooze a group on this desktop
 
 [d1f436a2c28](https://github.com/mmun/t3code/commit/d1f436a2c28a0103505fab1411f38a29cd46643b)
 
-A local timer moves the group into Snoozed. Wake group clears that timer and preserves each member’s own wake time. A new request or failure can wake the group early.
+Choose Snooze group and pick a time. A new request or failure can wake the group early. Wake group leaves individual thread timers intact.
 
-| Billing in Active | Billing snoozed |
+| Active | Snoozed |
 | --- | --- |
-| ![Billing in Active](screenshots/after-sidebar.png) | ![Billing snoozed](screenshots/after-snoozed.png) |
-| Check invoice totals appears under Billing. | Billing moves to Snoozed. The alarm control wakes the group. |
+| ![Active](screenshots/after-sidebar.png) | ![Snoozed](screenshots/after-snoozed.png) |
+| Billing appears in Active with one thread. | Billing moves to Snoozed for an hour. |
 
-## 06 · View individual threads without ungrouping them
+#### Hide group headings
 
 [0fef8762771](https://github.com/mmun/t3code/commit/0fef87627714bd76c94a769340840478362c49c2)
 
-Toggle Flat view beside Search. Both views use the same saved positions and pins. Drag threads in Active or Pinned, then switch back to see the new order in their groups.
+Toggle Flat view beside Search to see individual threads. Both views share the same pins and order, so you can rearrange threads without changing their groups.
 
-| Grouped | Flat |
+| Grouped view | Flat view |
 | --- | --- |
-| ![Grouped](screenshots/after-sidebar.png) | ![Flat](screenshots/after-flat.png) |
-| Group headings gather related threads together. | The same threads appear individually. Their group membership stays intact. |
+| ![Grouped view](screenshots/after-sidebar.png) | ![Flat view](screenshots/after-flat.png) |
+| Release dashboard groups three threads together. | The same threads appear as individual rows. |
 
-## 07 · Focus one group across projects
+### Group focus
+
+#### Focus on one group across projects
 
 [1c11c293fb9](https://github.com/mmun/t3code/commit/1c11c293fb93507da51dc041eb5100579e819121)
 
-Open All threads or use ⌥⌘G on Mac and Ctrl+Alt+G elsewhere. Search for a group, then select it to narrow the list, search results and drafts. Return with the back arrow or All threads.
+Open All threads above Search (⌥⌘G on Mac, Ctrl+Alt+G elsewhere). Choose a group to limit the sidebar and search results to its threads. New threads join that group. Use the back arrow to see all threads again.
 
-| Choose a group | Release dashboard |
+| All threads | Focused group |
 | --- | --- |
-| ![Choose a group](screenshots/after-menu.png) | ![Release dashboard](screenshots/after-focus.png) |
-| The picker lists available groups even in Flat view. | Only members of Release dashboard remain. The other groups and unrelated threads are hidden. |
+| ![All threads](screenshots/after-menu.png) | ![Focused group](screenshots/after-focus.png) |
+| Choose Release dashboard, even in Flat view. | Only threads in Release dashboard appear. |
 
-## 08 · Keep a new draft in the focused group
+#### Start a thread in the focused group
 
 [5d161e0ca69](https://github.com/mmun/t3code/commit/5d161e0ca69624a9a670d2372e15ede247885413)
 
-Use New thread or press ⇧⌘N on Mac and Ctrl+Shift+N elsewhere. The shortcut prefers the current project when it belongs to the group. Otherwise it uses the only available project or asks you to choose.
+Choose New thread (⇧⌘N on Mac, Ctrl+Shift+N elsewhere). T3 uses the current project if it belongs to the group. Otherwise, it picks the group’s only project or asks you to choose.
 
-| Bundled shortcut | Focused shortcut |
+| Before | After |
 | --- | --- |
-| ![Bundled shortcut](screenshots/before-draft.png) | ![Focused shortcut](screenshots/after-draft.png) |
-| The shortcut opens a project draft without a group. | With Release dashboard focused, the new draft belongs to that group. |
+| ![Before](screenshots/before-draft.png) | ![After](screenshots/after-draft.png) |
+| The shortcut opens a draft in the render project. | The draft names Release dashboard below the title. |
 
-## About the captures
+### Browser
 
-Captured in Chromium with sample threads. Changes 1–4 compare successive commits. Changes 5–7 show interactions on the final branch. The draft comparison uses the same shortcut on the release and the final branch with a simulated server. No message was sent.
+#### Open HTML files and PDFs in your browser
+
+[3a1978de8ff](https://github.com/mmun/t3code/commit/3a1978de8ff94da9b9e043ecf46e9701c7aac5fc)
+
+Choose Open in external browser from a link’s context menu or the file preview toolbar. T3 opens a web address, so HTML files reach your browser even if they normally open in an editor.
+
+| Before | After |
+| --- | --- |
+| ![Before](screenshots/before-browser.png) | ![After](screenshots/after-browser.png) |
+| Open in integrated browser keeps the file in T3. | The new option uses your default browser. |
