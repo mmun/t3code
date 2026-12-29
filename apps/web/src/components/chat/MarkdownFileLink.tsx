@@ -57,7 +57,9 @@ interface MarkdownFileLinkProps {
   resolveDragPath: () => Promise<string>;
   resolveCopyPaths: () => Promise<ReturnType<typeof markdownFileCopyPaths>>;
   openInEditorMenuLabel: string;
-  onOpenInBrowser?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
+  onOpenInBrowser?:
+    | ((target: "integrated" | "external") => Promise<AtomCommandResult<unknown, unknown>>)
+    | undefined;
   onOpenMedia?: (() => void) | undefined;
   onReveal?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
   revealLabel?: string | undefined;
@@ -150,13 +152,13 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     handleOpenInEditor();
   };
 
-  const handleOpenInBrowser = () => {
+  const handleOpenInBrowser = (target: "integrated" | "external") => {
     if (!onOpenInBrowser) {
       return;
     }
     void (async () => {
       try {
-        const result = await onOpenInBrowser();
+        const result = await onOpenInBrowser(target);
         if (result._tag === "Success" || isAtomCommandInterrupted(result)) {
           return;
         }
@@ -275,7 +277,10 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
           ...(openInDiff ? ([{ id: "open-in-diff", label: gt`Open diff` }] as const) : []),
           ...(onOpen ? ([{ id: "open", label: openInEditorMenuLabel }] as const) : []),
           ...(onOpenInBrowser
-            ? ([{ id: "open-in-browser", label: gt`Open in integrated browser` }] as const)
+            ? ([
+                { id: "open-in-browser", label: gt`Open in integrated browser` },
+                { id: "open-external", label: gt`Open in external browser` },
+              ] as const)
             : []),
           ...(onReveal && revealLabel ? ([{ id: "reveal", label: revealLabel }] as const) : []),
           ...(onDownload && !isDirectory
@@ -304,8 +309,8 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
         handleOpenInEditor();
         return;
       }
-      if (clicked === "open-in-browser") {
-        handleOpenInBrowser();
+      if (clicked === "open-in-browser" || clicked === "open-external") {
+        handleOpenInBrowser(clicked === "open-external" ? "external" : "integrated");
         return;
       }
       if (clicked === "reveal") {
@@ -373,7 +378,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       return;
     }
     if (useBrowserPrimaryAction) {
-      handleOpenInBrowser();
+      handleOpenInBrowser("integrated");
       return;
     }
     handleOpenInFilePreview();

@@ -215,6 +215,7 @@ import { isPreviewSupportedInRuntime } from "../previewStateStore";
 import {
   isBrowserPreviewFile,
   openFileInPreview,
+  openFileInExternalBrowser,
   openUrlInPreview,
   BrowserPreviewUnavailableError,
   isBrowserSettingsReadError,
@@ -1080,7 +1081,7 @@ function useChatMarkdownState(
       return result;
     });
   };
-  const openMarkdownFileInPreview = (path: string) => {
+  const openMarkdownFileInBrowser = (path: string, target: "integrated" | "external") => {
     const preparedConnection = threadRef ? readPreparedConnection(threadRef.environmentId) : null;
     if (!threadRef || !canOperatePreview || preparedConnection === null) {
       return Promise.resolve(
@@ -1093,14 +1094,16 @@ function useChatMarkdownState(
         ),
       );
     }
-    return openFileInPreview({
+    const file = {
       threadRef,
       filePath: path,
       workspaceRoot: cwd,
       httpBaseUrl: preparedConnection.httpBaseUrl,
       createAssetUrl,
-      openPreview,
-    });
+    };
+    return target === "external"
+      ? openFileInExternalBrowser(file)
+      : openFileInPreview({ ...file, openPreview });
   };
   const findWorkspaceFileMatch = async (fileLinkMeta: MarkdownFileLinkMeta) => {
     const workspaceRelativePath = fileLinkMeta.workspaceLookupPath;
@@ -1360,7 +1363,7 @@ function useChatMarkdownState(
         }
         onOpenInBrowser={
           canPreviewFiles && isBrowserPreviewFile(fileLinkMeta.filePath)
-            ? () => openMarkdownFileInPreview(fileLinkMeta.filePath)
+            ? (target) => openMarkdownFileInBrowser(fileLinkMeta.filePath, target)
             : undefined
         }
       >

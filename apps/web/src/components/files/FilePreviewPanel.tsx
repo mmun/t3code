@@ -2,6 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
 import {
   DownloadIcon,
+  ExternalLinkIcon,
   CopyIcon,
   CheckIcon,
   Code2Icon,
@@ -71,7 +72,11 @@ import {
   type RefObject,
 } from "react";
 
-import { isBrowserPreviewFile, openFileInPreview } from "~/browser/openFileInPreview";
+import {
+  isBrowserPreviewFile,
+  openFileInPreview,
+  openFileInExternalBrowser,
+} from "~/browser/openFileInPreview";
 import { useAssetUrlRefresh } from "~/assets/assetUrls";
 import { useOpenAssetUrlState } from "~/assets/openAssetUrl";
 import { clientHostEnvironmentAtom } from "~/state/clientHostEnvironment";
@@ -1970,17 +1975,19 @@ function FilePreviewPanelContent({
     });
   };
 
-  const handleOpenInBrowser = () => {
+  const handleOpenInBrowser = (target: "integrated" | "external") => {
     if (!canReadFiles || !canOperatePreview || !absolutePath || !environmentHttpBaseUrl) return;
     void (async () => {
-      const result = await openFileInPreview({
+      const fileInput = {
         threadRef,
         filePath: absolutePath,
         workspaceRoot: cwd,
         httpBaseUrl: environmentHttpBaseUrl,
         createAssetUrl,
-        openPreview,
-      });
+      };
+      const result = await (target === "external"
+        ? openFileInExternalBrowser(fileInput)
+        : openFileInPreview({ ...fileInput, openPreview }));
       if (result._tag === "Success" || isAtomCommandInterrupted(result)) {
         return;
       }
@@ -2119,12 +2126,20 @@ function FilePreviewPanelContent({
             />
           ) : null}
           {canOpenInBrowser ? (
-            <FileSurfaceAction
-              label={gt`Open file in preview browser`}
-              onPress={handleOpenInBrowser}
-            >
-              <Globe2 className="size-3.5" />
-            </FileSurfaceAction>
+            <>
+              <FileSurfaceAction
+                label={gt`Open file in preview browser`}
+                onPress={() => handleOpenInBrowser("integrated")}
+              >
+                <Globe2 className="size-3.5" />
+              </FileSurfaceAction>
+              <FileSurfaceAction
+                label={gt`Open in external browser`}
+                onPress={() => handleOpenInBrowser("external")}
+              >
+                <ExternalLinkIcon className="size-3.5" />
+              </FileSurfaceAction>
+            </>
           ) : null}
           {handleSave ? (
             <FileSurfaceAction

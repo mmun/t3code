@@ -9,8 +9,10 @@ import * as browserDefaults from "~/browser/browserDefaults";
 import {
   BrowserSettingsReadError,
   openFileInPreview,
+  openFileInExternalBrowser,
   openUrlInPreview,
 } from "~/browser/openFileInPreview";
+import * as localApi from "~/localApi";
 import * as previewRuntime from "~/browser/previewRuntime";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import {
@@ -153,7 +155,31 @@ describe("openPreviewSession", () => {
 });
 
 describe("openUrlInPreview from a link", () => {
-  it.each(["link"] as const)(
+  it("opens only the signed web URL for a file even when HTML is associated with an editor", async () => {
+    const api = localApi.createLocalApi();
+    const open = vi.spyOn(api.shell, "openExternal").mockResolvedValue(undefined);
+    vi.spyOn(localApi, "ensureLocalApi").mockReturnValue(api);
+    const file = {
+      threadRef,
+      workspaceRoot: "/repo",
+      filePath: "/repo/report.html",
+      httpBaseUrl: "https://host.test",
+    };
+    const launch = (relativeUrl: string) =>
+      openFileInExternalBrowser({
+        ...file,
+        createAssetUrl: async () => AsyncResult.success({ relativeUrl, expiresAt: 0 }),
+      });
+
+    expect((await launch("file:///repo/report.html"))._tag).toBe("Failure");
+    expect((await launch("vscode://file/repo/report.html"))._tag).toBe("Failure");
+    await launch("/api/assets/signed/report.html?version=2");
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      "https://host.test/api/assets/signed/report.html?version=2",
+    );
+  });
+
+  it.each(["link", "file"] as const)(
     "opens a side chat's %s in the parent's browser panel after the pane unmounts",
     async (entryPoint) => {
       const sideChatRef = { ...threadRef, threadId: "side-chat" as ScopedThreadRef["threadId"] };

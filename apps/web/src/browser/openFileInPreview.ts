@@ -11,6 +11,8 @@ import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
+import { isWebUrl } from "@t3tools/shared/url";
+import { ensureLocalApi } from "~/localApi";
 import { resolveAssetUrl } from "~/assets/assetUrls";
 import { isPreviewAvailableFor, previewRuntimeFor } from "~/browser/previewRuntime";
 import {
@@ -114,7 +116,7 @@ export async function openUrlInPreview<E>(input: {
   });
 }
 
-export async function openFileInPreview<AssetError, PreviewError>(input: {
+interface BrowserFileInput<AssetError> {
   readonly threadRef: ScopedThreadRef;
   readonly filePath: string;
   readonly workspaceRoot: string | undefined;
@@ -123,26 +125,11 @@ export async function openFileInPreview<AssetError, PreviewError>(input: {
     readonly environmentId: EnvironmentId;
     readonly input: { readonly resource: AssetResource };
   }) => Promise<AtomCommandResult<AssetCreateUrlResult, AssetError>>;
-  readonly openPreview: OpenPreviewMutation<PreviewError>;
-}): Promise<
-  AtomCommandResult<
-    void,
-    AssetError | PreviewError | BrowserPreviewUnavailableError | BrowserSettingsReadError
-  >
-> {
-  if (!isPreviewAvailableFor(input.threadRef.environmentId)) {
-    return AsyncResult.failure(
-      Cause.fail(
-        new BrowserPreviewUnavailableError({
-          message: (await getMessages())(
-            msg("The integrated browser is unavailable in this runtime."),
-          ),
-        }),
-      ),
-    );
-  }
-  const hostRef = rightPanelHostRef(input.threadRef);
-  const openPanel = startPanelOpen();
+}
+
+async function browserFileUrl<AssetError>(
+  input: BrowserFileInput<AssetError>,
+): Promise<AtomCommandResult<string, AssetError>> {
   const insideWorkspace =
     mediaFileReference(input.filePath, input.workspaceRoot).relativePath !== undefined;
   const assetResult = await input.createAssetUrl({
@@ -164,9 +151,54 @@ export async function openFileInPreview<AssetError, PreviewError>(input: {
       Cause.die(new Error("The environment returned an invalid asset URL.")),
     );
   }
+  return AsyncResult.success(assetUrl);
+}
+
+export async function openFileInExternalBrowser<AssetError>(
+  input: BrowserFileInput<AssetError>,
+): Promise<AtomCommandResult<void, AssetError>> {
+  const result = await browserFileUrl(input);
+  if (result._tag === "Failure") return AsyncResult.failure(result.cause);
+  // Opening the path itself can launch an editor registered for HTML files.
+  if (!isWebUrl(result.value)) {
+    return AsyncResult.failure(
+      Cause.die(new Error("The environment returned an invalid asset URL.")),
+    );
+  }
+  try {
+    await ensureLocalApi().shell.openExternal(result.value);
+    return AsyncResult.success(undefined);
+  } catch (cause) {
+    return AsyncResult.failure(Cause.die(cause));
+  }
+}
+
+export async function openFileInPreview<AssetError, PreviewError>(
+  input: BrowserFileInput<AssetError> & { readonly openPreview: OpenPreviewMutation<PreviewError> },
+): Promise<
+  AtomCommandResult<
+    void,
+    AssetError | PreviewError | BrowserPreviewUnavailableError | BrowserSettingsReadError
+  >
+> {
+  if (!isPreviewAvailableFor(input.threadRef.environmentId)) {
+    return AsyncResult.failure(
+      Cause.fail(
+        new BrowserPreviewUnavailableError({
+          message: (await getMessages())(
+            msg("The integrated browser is unavailable in this runtime."),
+          ),
+        }),
+      ),
+    );
+  }
+  const hostRef = rightPanelHostRef(input.threadRef);
+  const openPanel = startPanelOpen();
+  const result = await browserFileUrl(input);
+  if (result._tag === "Failure") return AsyncResult.failure(result.cause);
   return openUrlInPreview({
     threadRef: hostRef,
-    url: assetUrl,
+    url: result.value,
     openPreview: input.openPreview,
     openPanel,
   });

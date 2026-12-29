@@ -4,6 +4,8 @@ T3 Code includes a built-in preview browser beside your conversation so you and 
 
 ## Open and navigate
 
+On web and desktop, right-click a web link, HTML file, or PDF in chat to choose **Open in integrated browser** or **Open in external browser**. The external option opens a web address, so it works even if your computer normally opens HTML files in a text editor. You can also open a file externally from the file preview toolbar.
+
 - Open the right panel in a thread and choose **Browser** (or click a running dev server in the thread's **Servers** list).
 - **Local vs. remote**: On the desktop app, tabs for your local environment run natively. On web, mobile, or remote environments, tabs stream from the host's headless Chromium (~120 MB one-time download; see [Browser host setup](./remote-access.md#browser-host-setup)). On desktop, tabs you open for a remote environment can also load locally over the [preview tunnel](./remote-access.md#browser-on-a-remote-environment).
 - **Passkeys**: Streamed tabs can't use passkeys from the device you're viewing on. If nothing answers a passkey sign-in or registration you start, it fails after about 30 seconds. Use another sign-in method or your own browser.
