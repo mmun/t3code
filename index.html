@@ -5,92 +5,1041 @@
 <title>mmun's T3 Code fork</title>
 <meta name="description" content="Compare T3 Code sidebar and browser changes, learn how to focus a thread group, and install mmun's custom desktop frontend.">
 <style>
-*{box-sizing:border-box}
-:root{--ink:#182822;--pine:#124a3c;--muted:#53665e;--line:#d9e0da;--paper:#f8f9f6;--mint:#63f0c7;--gold:#ffd078}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-button,a{font:inherit;color:inherit;cursor:pointer}button{border:0;background:none;padding:0}
-a{color:var(--pine);text-underline-offset:3px}a:hover{text-decoration:underline}a:focus-visible,button:focus-visible{outline:3px solid #23846a;outline-offset:3px}
-[hidden]{display:none!important}
-header{border-bottom:1px solid var(--line);background:#fff}
-.bar,main{width:min(1176px,93%);margin:auto}
-.bar,.brand,.tabs,.line,.pager,.controls,figcaption,.num,.switch{display:flex;align-items:center}
-.bar,.line,.pager{justify-content:space-between;gap:14px}
-.brand{font-size:21px;letter-spacing:-.7px;font-weight:700;gap:10px;color:var(--ink);text-decoration:none}
-.brand svg{width:33px;height:33px;background:var(--pine);border-radius:10px;padding:6px}
-.tabs{gap:26px}.tabs a{font-weight:550;text-decoration:none;padding:23px 0 20px;border-bottom:3px solid transparent;font-size:15px;color:var(--muted)}.tabs a:hover,.tabs a[aria-current]{border-color:var(--pine);color:var(--pine)}
-main{padding:36px 0 58px}
-#changes{display:grid;grid-template-columns:241px minmax(0,1fr);gap:clamp(32px,5vw,74px)}
-aside{position:sticky;top:25px;align-self:start}h1,h2,h3,p,figure{margin:0}
-aside h1{font-size:22px;letter-spacing:-.6px;margin:0 0 16px 10px}
-#menu a{display:block;text-decoration:none;padding:8px 11px;border-radius:8px;font-size:15px;color:#35483f;font-weight:500}
-#menu a:hover{background:#e8eee9}#menu a[aria-current]{background:var(--pine);color:white;font-weight:600}
-#menu h2,.category{font:650 11px/1.4 ui-monospace,Menlo,monospace;color:var(--muted);letter-spacing:1.2px;text-transform:uppercase}
-#menu h2{margin:22px 0 5px 10px}
-.info{font-size:12px;color:var(--muted);margin:25px 0 0 10px;border-top:1px solid var(--line);padding-top:14px}
-article h2,#setup h1{font-size:clamp(30px,3.1vw,42px);line-height:1.09;letter-spacing:-1.55px;margin:11px 0}
-#features{margin:22px 0 14px;border-block:1px solid #cdd8d1}
-#features>div{display:grid;grid-template-columns:clamp(160px,22%,206px) minmax(0,1fr);gap:18px;align-items:baseline;padding:13px 0}
-#features>div+div{border-top:1px solid var(--line)}
-#features dt{color:var(--pine);font-size:16px;line-height:1.4;letter-spacing:-.2px;font-weight:650}
-#features dd{margin:0;font-size:16px;color:#2b3e35;line-height:1.5;text-wrap:pretty}
-.controls{gap:18px;font-size:13px;color:var(--pine)}
-#toggle{display:flex;align-items:center;gap:7px;font-weight:550}
-.switch{border-radius:20px;background:#6f7f79;width:28px;height:17px;padding:3px}
-.switch:before{content:"";background:white;width:11px;height:11px;border-radius:50%}
-#toggle[aria-pressed=true] .switch{background:var(--pine);justify-content:flex-end}
-#pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:26px 0}
-#pairs.wide{grid-template-columns:1fr}
-figcaption{align-items:flex-start;gap:10px;margin-bottom:13px;font-size:14px;color:var(--muted);line-height:1.4}
-figcaption strong{display:block;color:var(--ink);font-size:16px;letter-spacing:-.25px;margin-bottom:3px}
-figure{display:flex;flex-direction:column;--mark:var(--gold)}
-figure+figure{--mark:var(--mint)}
-.num{justify-content:center;flex-shrink:0;font:bold 13px/1 ui-monospace,monospace;border-radius:50%;width:23px;height:23px;color:#112621;background:var(--mark)}
-.shot{display:block;width:100%;position:relative;line-height:0;cursor:zoom-in;border-radius:12px;overflow:hidden;box-shadow:0 2px 5px #12271b18;margin-top:auto}
-.shot img{display:block;width:100%;height:auto}
-.box{position:absolute;border:2px solid var(--mark);border-radius:7px;box-shadow:0 0 0 1px #0009, inset 0 0 0 1px #0009;pointer-events:none}
-.box .num{position:absolute;box-shadow:0 0 0 2px #121b19;left:58%;bottom:calc(100% + 1px)}
-.box.right .num{left:calc(100% + 2px);top:50%;transform:translateY(-50%)}
-.box.below .num{bottom:auto;top:calc(100% + 1px)}
-.box.side .num{left:auto;right:calc(100% + 2px);top:50%;transform:translateY(-50%)}
-.off .box,.off .num{visibility:hidden}
-.pager{border-top:1px solid var(--line);padding-top:18px;font-size:15px;font-weight:550}
-.pager a{text-decoration:none}.pager a:hover{text-decoration:underline}.pager a:last-child{text-align:right}
-dialog{padding:0;border:0;background:transparent;max-width:96vw;max-height:96vh;overflow:auto;border-radius:12px}
-dialog::backdrop{background:#0b1513de}dialog .shot{cursor:zoom-out}
-#setup{max-width:756px;margin:auto}#setup h2{margin:29px 0 7px;font-size:22px;letter-spacing:-.5px}
-#setup p{margin:8px 0;color:#364f44}
-pre{position:relative;background:#132621;color:#edf7f2;padding:20px 68px 20px 20px;border-radius:12px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
-pre button{position:absolute;top:10px;right:10px;padding:3px 8px;background:#30453e;border-radius:6px;font:13px/1.6 system-ui;color:#fff}
-code{overflow-wrap:anywhere}
-#choose{display:none}
-@media(max-width:920px){
-#changes{display:block}aside{position:static;display:flex;align-items:center;gap:15px;margin-bottom:24px}
-aside h1{margin:0;font-size:20px}#menu,aside .info{display:none}#choose{display:block;min-width:0;flex:1;padding:8px 10px;border-radius:8px;background:white;border:1px solid #b8c6bf;font:15px system-ui;color:var(--pine)}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
-@media(max-width:680px){
-.bar{display:block;padding-top:15px}.brand{font-size:20px}.brand svg{width:29px;height:29px}.tabs a{padding:13px 0 9px;font-size:14px}
-main,.bar{width:91%}main{padding-top:20px}aside h1{font-size:18px}.line{flex-wrap:wrap;gap:7px}
-#pairs{grid-template-columns:1fr;gap:25px;margin-top:20px}#features{margin-top:17px}#features>div{grid-template-columns:1fr;gap:2px;padding:10px 0}
-article h2{letter-spacing:-1px}figcaption{margin-bottom:10px}.category{font-size:10px;letter-spacing:.7px}.controls{gap:10px;font-size:12px}
-pre{padding:43px 14px 14px;font-size:13px}dialog .large{width:850px}
+
+:root {
+  color-scheme: light;
+  --paper: #ffffff;
+  --tint: #f4f6f4;
+  --ink: #18201c;
+  --text: #3a453f;
+  --muted: #5d6862;
+  --accent: #14573f;
+  --accent-tint: #e8f0eb;
+  --line: #e2e7e3;
+  --rule: #aab5ae;
+  --gold: #ffd078;
+  --mint: #63f0c7;
+  --gutter: clamp(16px, 4vw, 40px);
+  --header: 0px;
+  --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.55 var(--sans);
+}
+
+h1,
+h2,
+h3,
+p,
+figure,
+dl,
+dd {
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button,
+a {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+a:focus-visible,
+button:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+code {
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+}
+
+/* Header */
+
+header {
+  background: var(--paper);
+}
+
+.bar,
+main {
+  width: 100%;
+  max-width: calc(1104px + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 28px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.brand:hover {
+  text-decoration: none;
+}
+
+.brand svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border-radius: 7px;
+  background: var(--accent);
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.tabs a {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.tabs a:hover {
+  color: var(--ink);
+}
+
+.tabs a[aria-current] {
+  color: var(--ink);
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+main {
+  padding-bottom: 96px;
+}
+
+/* Table of contents */
+
+.toc-head h1 {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 20px;
+  letter-spacing: -0.005em;
+}
+
+#toggle {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 7px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+#toggle:hover {
+  color: var(--ink);
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  width: 28px;
+  height: 16px;
+  padding: 2px;
+  border-radius: 8px;
+  background: #7a8680;
+}
+
+.switch::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+#toggle[aria-pressed="true"] .switch {
+  justify-content: flex-end;
+  background: var(--accent);
+}
+
+#menu h2 {
+  margin: 14px 10px 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+#menu a {
+  display: block;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+#menu a:hover {
+  background: var(--tint);
+  color: var(--ink);
+}
+
+#menu a[aria-current] {
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+#menu a:focus-visible {
+  outline-offset: -2px;
+}
+
+#menu a:last-child {
+  margin-top: 14px;
+}
+
+.info {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+aside .info {
+  margin: 16px 10px 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.info a {
+  color: inherit;
+}
+
+.info a:hover {
+  color: var(--ink);
+}
+
+/* Changes */
+
+article,
+#install {
+  display: flow-root;
+  scroll-margin-top: calc(var(--header) + 24px);
+}
+
+#changelog {
+  scroll-margin-top: 240px;
+}
+
+article + article,
+#install {
+  margin-top: 80px;
+  border-top: 1px solid var(--rule);
+}
+
+article + article {
+  padding-top: 14px;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 30px;
+}
+
+.category {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  flex: none;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.controls a {
+  padding-block: 5px;
+  text-decoration: none;
+}
+
+.controls a:hover {
+  text-decoration: underline;
+}
+
+article h2,
+#install h1 {
+  font-size: clamp(1.625rem, 1.3rem + 1.4vw, 2.125rem);
+  font-weight: 650;
+  line-height: 1.18;
+  letter-spacing: -0.022em;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+article h2 {
+  margin-top: 6px;
+}
+
+/* Screenshots */
+
+.pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 400px));
+  gap: clamp(20px, 3.4vw, 40px);
+  margin-top: 28px;
+}
+
+.pairs.wide {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+}
+
+figure {
+  --mark: var(--gold);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+figure + figure {
+  --mark: var(--mint);
+}
+
+figcaption {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+figcaption strong {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 23px;
+}
+
+.num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: var(--mark);
+  color: #112621;
+  font: bold 13px/1 var(--mono);
+}
+
+.shot {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin-top: auto;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px #18201c26;
+  line-height: 0;
+  cursor: zoom-in;
+}
+
+.shot:hover {
+  box-shadow: 0 0 0 1px #18201c80;
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.box {
+  position: absolute;
+  border: 2px solid var(--mark);
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px #0009, inset 0 0 0 1px #0009;
+  pointer-events: none;
+}
+
+.box .num {
+  position: absolute;
+  bottom: calc(100% + 1px);
+  left: 58%;
+  box-shadow: 0 0 0 2px #121b19;
+}
+
+.box.right .num {
+  top: 50%;
+  left: calc(100% + 2px);
+  transform: translateY(-50%);
+}
+
+.box.below .num {
+  top: calc(100% + 1px);
+  bottom: auto;
+}
+
+.box.side .num {
+  top: 50%;
+  right: calc(100% + 2px);
+  left: auto;
+  transform: translateY(-50%);
+}
+
+.off .box,
+.off .num {
+  visibility: hidden;
+}
+
+dialog {
+  max-width: 96vw;
+  max-height: 96vh;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+}
+
+dialog::backdrop {
+  background: #0c1310e6;
+}
+
+dialog .shot,
+dialog .shot:hover {
+  box-shadow: none;
+  cursor: zoom-out;
+}
+
+dialog .shot:focus-visible {
+  outline-color: #ffffff;
+  outline-offset: -3px;
+}
+
+/* Install */
+
+#install {
+  padding-top: 28px;
+}
+
+#install h1 {
+  margin-bottom: 14px;
+}
+
+#install h2 {
+  margin: 36px 0 8px;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+#install p {
+  max-width: 68ch;
+  margin-block: 8px;
+  color: var(--text);
+  text-wrap: pretty;
+}
+
+#install strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+#install p code {
+  padding: 0.1em 0.32em;
+  border-radius: 4px;
+  background: var(--tint);
+  color: var(--ink);
+  font-size: 0.875em;
+}
+
+pre {
+  position: relative;
+  margin: 16px 0;
+  padding: 18px 100px 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--tint);
+  color: var(--ink);
+  font: 13.5px/1.75 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+pre button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 4px 11px;
+  border: 1px solid #c8d1cb;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 13px/20px var(--sans);
+}
+
+pre button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+#install .info {
+  max-width: none;
+  margin-top: 48px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Desktop */
+
+@media (min-width: 921px) {
+  header {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .brand {
+    min-height: 55px;
+  }
+
+  .tabs a {
+    height: 55px;
+  }
+
+  main {
+    padding-top: 36px;
+  }
+
+  #changes {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: clamp(36px, 5vw, 64px);
+  }
+
+  aside {
+    position: sticky;
+    top: calc(var(--header) + 36px);
+    align-self: start;
+    max-height: calc(100vh - var(--header) - 52px);
+    max-height: calc(100dvh - var(--header) - 52px);
+    margin-left: -10px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #c6d0c9 transparent;
+  }
+
+  .toc-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 30px;
+    margin-bottom: 6px;
+    padding-inline: 10px;
+    background: var(--paper);
+  }
+
+  #toggle:focus-visible {
+    outline-offset: 2px;
+  }
+
+  #choose {
+    display: none;
+  }
+}
+
+@media (min-width: 921px) and (min-height: 521px) {
+  :root {
+    --header: 56px;
+  }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+}
+
+@media (min-width: 921px) and (max-height: 720px) {
+  #menu a {
+    padding-block: 3px;
+  }
+
+  #menu h2 {
+    margin-top: 10px;
+  }
+
+  #menu a:last-child {
+    margin-top: 10px;
+  }
+
+  aside .info {
+    margin-top: 10px;
+    padding-top: 8px;
+  }
+}
+
+/* Tablet and mobile */
+
+@media (max-width: 920px) {
+  .bar {
+    padding-top: 6px;
+  }
+
+  aside {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-inline: calc(-1 * var(--gutter));
+    margin-bottom: 24px;
+    padding: 8px var(--gutter);
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+  }
+
+  .toc-head {
+    display: contents;
+  }
+
+  #menu,
+  aside .info {
+    display: none;
+  }
+
+  #choose {
+    display: block;
+    order: 1;
+    flex: 1;
+    min-width: 0;
+    max-width: 420px;
+    height: 44px;
+    padding: 0 10px;
+    border: 1px solid #b7c2bb;
+    border-radius: 8px;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.3 var(--sans);
+  }
+
+  #toggle {
+    order: 2;
+    min-height: 44px;
+    margin-left: auto;
+  }
+
+  article,
+  #install {
+    scroll-margin-top: 80px;
+  }
+
+  article + article,
+  #install {
+    margin-top: 64px;
+  }
+}
+
+@media (max-width: 680px) {
+  main {
+    padding-bottom: 64px;
+  }
+
+.features > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .pairs {
+    grid-template-columns: minmax(0, 400px);
+    gap: 32px;
+    margin-top: 24px;
+  }
+
+  .pairs.wide {
+    gap: 32px;
+  }
+
+  article + article,
+  #install {
+    margin-top: 56px;
+  }
+
+  pre {
+    padding: 58px 16px 16px;
+    font-size: 13px;
+  }
+
+  pre button {
+    top: 10px;
+    right: 10px;
+    padding: 7px 14px;
+  }
+}
+
+@media (max-width: 560px) {
+  aside {
+    gap: 14px;
+  }
+
+  .toc-head h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.single-change {
+  color: var(--ink);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  margin: 13px 0 0;
+  max-width: 72ch;
+  text-wrap: pretty;
+}
+.changes-list {
+  margin: 12px 0 0;
+  padding-left: 1.22em;
+  max-width: 78ch;
+  line-height: 1.5;
+  color: var(--text);
+  text-wrap: pretty;
+}
+.changes-list strong,.single-change strong {font-weight:610;color:var(--ink)}
+.changes-list li {padding-left:3px}
+.changes-list li+li {margin-top:5px}
+.changes-list li::marker {color:var(--accent);font-size:.85em}
+
 </style>
 <header><div class="bar"><a class="brand" href="#changelog"><svg viewBox="0 0 24 24" fill="none" stroke="#acffdc" stroke-width="2" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><path d="M6 7.5v9M18 7.5C18 15 6 10 6 16"/></svg>mmun's T3 Code fork</a>
 <nav class="tabs"><a href="#changelog">Changelog</a><a href="#install">Install</a><a href="https://github.com/mmun/t3code/tree/personal/group-sidebar">GitHub ↗</a></nav></div></header>
 <main>
 <div id="changes">
 <aside>
-<h1>Changelog</h1><nav id="menu" aria-label="Changes"></nav><select id="choose" aria-label="Choose a change"></select>
+<div class="toc-head"><h1>Changelog</h1><button id="toggle" aria-pressed="true"><span class="switch"></span>Callouts</button></div>
+<nav id="menu" aria-label="Table of contents"><a href="#changelog">Overview</a>
+<h2>Thread groups</h2>
+<a href="#1">Group order</a>
+<a href="#2">Thread details</a>
+<a href="#3">Parent threads</a>
+<a href="#4">Status counts</a>
+<a href="#5">Snooze groups</a>
+<h2>Group focus</h2>
+<a href="#7">Focus on a group</a>
+<a href="#8">New threads</a>
+<h2>Sidebar</h2>
+<a href="#6">Flat view</a>
+<h2>Links and files</h2>
+<a href="#9">External browser</a>
+<a href="#install">Install</a></nav>
+<select id="choose" aria-label="Table of contents"><optgroup label="Overview">
+<option value="#changelog">Overview</option>
+</optgroup>
+<optgroup label="Thread groups">
+<option value="#1">Group order</option>
+<option value="#2">Thread details</option>
+<option value="#3">Parent threads</option>
+<option value="#4">Status counts</option>
+<option value="#5">Snooze groups</option>
+</optgroup>
+<optgroup label="Group focus">
+<option value="#7">Focus on a group</option>
+<option value="#8">New threads</option>
+</optgroup>
+<optgroup label="Sidebar">
+<option value="#6">Flat view</option>
+</optgroup>
+<optgroup label="Links and files">
+<option value="#9">External browser</option>
+</optgroup>
+<option value="#install">Install</option></select>
 <div class="info">Based on <a href="https://github.com/pingdotgg/t3code/releases/tag/v0.1.18">T3 Code v0.1.18</a><br>Unofficial fork. No affiliation with T3 Tools, Inc.</div>
 </aside>
-<article>
-<div class="line"><div class="category" id="topic"></div><div class="controls"><a id="source"></a><button id="toggle" aria-pressed="true"><span class="switch"></span>Callouts</button></div></div>
-<div aria-live="polite"><h2 id="title"></h2><dl id="features"></dl><div id="related" style="font-size:15px;margin-top:8px" hidden></div></div>
-<div id="pairs"></div>
-<nav class="pager" aria-label="Related changes"></nav>
-</article>
-</div>
-<section id="setup" hidden>
+<div id="content">
+<article id="changelog" aria-labelledby="heading-0">
+<div class="line"><div class="category">T3 Code v0.1.18</div><div class="controls"><a href="https://github.com/mmun/t3code/compare/54edf6af83e72fefa86c2977afdd762b9075101c...personal/group-sidebar" aria-label="All commits · Thread groups in the sidebar">All commits ↗</a></div></div>
+<h2 id="heading-0">Thread groups in the sidebar</h2>
+<p class="single-change">See which threads need a reply while the rest of the group keeps working.</p>
+<ul class="changes-list"><li>Running threads move to <strong>Working</strong>.</li><li>Threads waiting for your input or approval stay in <strong>Active</strong>.</li><li>You can collapse a group in one section and leave it open in another.</li></ul>
+<div class="pairs">
+<figure>
+<figcaption><span class="num">1</span><div><strong>T3 Code v0.1.18</strong>“Build desktop” is mixed in with review requests.</div></figcaption>
+<button class="shot" aria-label="Enlarge T3 Code v0.1.18 · Thread groups in the sidebar">
+<img width="400" height="740" src="screenshots/before-sidebar.png" alt="“Build desktop” is mixed in with review requests.">
+<span aria-hidden="true" class="box " style="left:6.000%;top:23.649%;width:90.000%;height:5.405%"><span class="num">1</span></span>
+</button>
+</figure>
+<figure>
+<figcaption><span class="num">2</span><div><strong>This fork</strong>“Build desktop” now appears in Working.</div></figcaption>
+<button class="shot" aria-label="Enlarge This fork · Thread groups in the sidebar">
+<img width="400" height="740" src="screenshots/after-sidebar.png" alt="“Build desktop” now appears in Working.">
+<span aria-hidden="true" class="box " style="left:6.000%;top:65.811%;width:90.500%;height:9.324%"><span class="num">2</span></span>
+</button>
+</figure>
+</div></article>
+<article id="1" aria-labelledby="heading-1">
+<div class="line"><div class="category">Thread groups</div><div class="controls"><a href="https://github.com/mmun/t3code/commit/f2e916a77108ca29873c9754689290b51d9c84d3" aria-label="Commit · Move a group anywhere in Active">Commit ↗</a></div></div>
+<h2 id="heading-1">Move a group anywhere in Active</h2>
+<p class="single-change">Put your most important work first, whether it’s a single thread or a whole group.</p>
+<ul class="changes-list"><li>Drag a group heading between individual threads in <strong>Active</strong>.</li><li>Reorder threads inside a group without moving anything outside it.</li><li>A new request for your attention can bring the group back to the top.</li></ul>
+<div class="pairs">
+<figure>
+<figcaption><span class="num">1</span><div><strong>Before</strong>“Triage support queue” sits below both groups.</div></figcaption>
+<button class="shot" aria-label="Enlarge Before · Move a group anywhere in Active">
+<img width="400" height="740" src="screenshots/before-sidebar.png" alt="“Triage support queue” sits below both groups.">
+<span aria-hidden="true" class="box " style="left:3.000%;top:53.649%;width:94.750%;height:5.135%"><span class="num">1</span></span>
+</button>
+</figure>
+<figure>
+<figcaption><span class="num">2</span><div><strong>After</strong>“Triage support queue” now appears above both groups.</div></figcaption>
+<button class="shot" aria-label="Enlarge After · Move a group anywhere in Active">
+<img width="400" height="740" src="screenshots/step1-sidebar.png" alt="“Triage support queue” now appears above both groups.">
+<span aria-hidden="true" class="box " style="left:3.000%;top:6.622%;width:94.750%;height:5.000%"><span class="num">2</span></span>
+</button>
+</figure>
+</div></article>
+<article id="2" aria-labelledby="heading-2">
+<div class="line"><div class="category">Thread groups</div><div class="controls"><a href="https://github.com/mmun/t3code/commit/d852c9843acf3a0f267d36073d599bc09f34e927" aria-label="Commit · Show the same details on every thread">Commit ↗</a></div></div>
+<h2 id="heading-2">Show the same details on every thread</h2>
+<p class="single-change">See the same details on grouped and ungrouped threads. Choose what appears in <strong>Settings → Appearance → Sidebar thread rows</strong>.</p>
+<div class="pairs">
+<figure>
+<figcaption><span class="num">1</span><div><strong>Before</strong>A shield marks the approval request on “Confirm rollout”.</div></figcaption>
+<button class="shot" aria-label="Enlarge Before · Show the same details on every thread">
+<img width="400" height="740" src="screenshots/step1-sidebar.png" alt="A shield marks the approval request on “Confirm rollout”.">
+<span aria-hidden="true" class="box " style="left:6.500%;top:30.676%;width:90.000%;height:7.838%"><span class="num">1</span></span>
+</button>
+</figure>
+<figure>
+<figcaption><span class="num">2</span><div><strong>After</strong>The row also shows the Approval label.</div></figcaption>
+<button class="shot" aria-label="Enlarge After · Show the same details on every thread">
+<img width="400" height="740" src="screenshots/step2-sidebar.png" alt="The row also shows the Approval label.">
+<span aria-hidden="true" class="box " style="left:7.250%;top:32.027%;width:89.750%;height:7.703%"><span class="num">2</span></span>
+</button>
+</figure>
+</div></article>
+<article id="3" aria-labelledby="heading-3">
+<div class="line"><div class="category">Thread groups</div><div class="controls"><a href="https://github.com/mmun/t3code/commit/a7718ffb2733cd3f8a97b4e948c42128e7e789c5" aria-label="Commit · Find the original conversation">Commit ↗</a></div></div>
+<h2 id="heading-3">Find the original conversation</h2>
+<p class="single-change">Hover over a thread to see which conversation it came from and where to look for the original request.</p>
+<div class="pairs">
+<figure>
+<figcaption><span class="num">1</span><div><strong>Before</strong>“Review navigation” shows its project and branch.</div></figcaption>
+<button class="shot" aria-label="Enlarge Before · Find the original conversation">
+<img width="400" height="740" src="screenshots/step2-parent.png" alt="“Review navigation” shows its project and branch.">
+<span aria-hidden="true" class="box right" style="left:6.000%;top:32.568%;width:34.750%;height:12.973%"><span class="num">1</span></span>
+</button>
+</figure>
+<figure>
+<figcaption><span class="num">2</span><div><strong>After</strong>The tooltip names “Coordinate release” as the parent thread.</div></figcaption>
+<button class="shot" aria-label="Enlarge After · Find the original conversation">
+<img width="400" height="740" src="screenshots/step3-parent.png" alt="The tooltip names “Coordinate release” as the parent thread.">
+<span aria-hidden="true" class="box right" style="left:8.500%;top:36.892%;width:55.750%;height:4.324%"><span class="num">2</span></span>
+</button>
+</figure>
+</div></article>
+<article id="4" aria-labelledby="heading-4">
+<div class="line"><div class="category">Thread groups</div><div class="controls"><a href="https://github.com/mmun/t3code/commit/b5c90b9c3c8c8ec8255cfcde008a0f6c8f4f98b2" aria-label="Commit · Check a group’s status">Commit ↗</a></div></div>
+<h2 id="heading-4">Check a group’s status</h2>
+<p class="single-change">Find out which groups need your input without expanding each one.</p>
+<ul class="changes-list"><li>Group headings show requests for input and approval first.</li><li>Hover over the icons or the thread count to see a breakdown for that section.</li></ul>
+<div class="pairs">
+<figure>
+<figcaption><span class="num">1</span><div><strong>Before</strong>“Release dashboard” shows three threads.</div></figcaption>
+<button class="shot" aria-label="Enlarge Before · Check a group’s status">
+<img width="400" height="740" src="screenshots/step3-sidebar.png" alt="“Release dashboard” shows three threads.">
+<span aria-hidden="true" class="box side" style="left:79.750%;top:12.432%;width:17.750%;height:4.324%"><span class="num">1</span></span>
+</button>
+</figure>
+<figure>
+<figcaption><span class="num">2</span><div><strong>After</strong>One needs approval and two are idle.</div></figcaption>
+<button class="shot" aria-label="Enlarge After · Check a group’s status">
+<img width="400" height="740" src="screenshots/step4-counts.png" alt="One needs approval and two are idle.">
+<span aria-hidden="true" class="box right" style="left:25.500%;top:22.703%;width:33.750%;height:7.973%"><span class="num">2</span></span>
+</button>
+</figure>
+</div></article>
+<article id="5" aria-labelledby="heading-5">
+<div class="line"><div class="category">Thread groups</div><div class="controls"><a href="https://github.com/mmun/t3code/commit/d1f436a2c28a0103505fab1411f38a29cd46643b" aria-label="Commit · Snooze a group">Commit ↗</a></div></div>
+<h2 id="heading-5">Snooze a group</h2>
+<p class="single-change">Clear a group out of <strong>Active</strong> until you’re ready to come back to it. Its threads keep running.</p>
+<ul class="changes-list"><li>Choose <strong>Snooze group</strong> and pick a wake time.</li><li>A failure or a new request for input or approval can wake the group early.</li><li>Use <strong>Wake group</strong> to bring it back without changing individual thread timers.</li><li>Group snoozes don’t sync across devices.</li></ul>
+<div class="pairs">
+<figure>
+<figcaption><span class="num">1</span><div><strong>Active</strong>“Billing” has one thread in Active.</div></figcaption>
+<button class="shot" aria-label="Enlarge Active · Snooze a group">
+<img width="400" height="740" src="screenshots/after-sidebar.png" alt="“Billing” has one thread in Active.">
+<span aria-hidden="true" class="box " style="left:2.750%;top:45.541%;width:94.750%;height:12.568%"><span class="num">1</span></span>
+</button>
+</figure>
+<figure>
+<figcaption><span class="num">2</span><div><strong>Snoozed</strong>“Billing” moves to Snoozed for an hour.</div></figcaption>
+<button class="shot" aria-label="Enlarge Snoozed · Snooze a group">
+<img width="400" height="740" src="screenshots/after-snoozed.png" alt="“Billing” moves to Snoozed for an hour.">
+<span aria-hidden="true" class="box " style="left:2.750%;top:74.730%;width:94.750%;height:5.405%"><span class="num">2</span></span>
+</button>
+</figure>
+</div></article>
+<article id="7" aria-labelledby="heading-7">
+<div class="line"><div class="category">Group focus</div><div class="controls"><a href="https://github.com/mmun/t3code/commit/1c11c293fb93507da51dc041eb5100579e819121" aria-label="Commit · Focus on one group across projects">Commit ↗</a></div></div>
+<h2 id="heading-7">Focus on one group across projects</h2>
+<p class="single-change">Follow one task across projects without seeing unrelated threads in the sidebar or search results.</p>
+<ul class="changes-list"><li>Choose a group from <strong>All threads</strong> above Search. This also works in Flat view.</li><li>Open the same menu with <strong>⌥⌘G</strong> on Mac or <strong>Ctrl+Alt+G</strong> on Windows and Linux.</li><li>Use the back arrow to return to your previous view.</li></ul>
+<div class="pairs">
+<figure>
+<figcaption><span class="num">1</span><div><strong>All threads</strong>Select “Release dashboard” from All threads.</div></figcaption>
+<button class="shot" aria-label="Enlarge All threads · Focus on one group across projects">
+<img width="400" height="740" src="screenshots/after-menu.png" alt="Select “Release dashboard” from All threads.">
+<span aria-hidden="true" class="box " style="left:3.000%;top:21.081%;width:93.000%;height:4.595%"><span class="num">1</span></span>
+</button>
+</figure>
+<figure>
+<figcaption><span class="num">2</span><div><strong>Focused group</strong>Only threads in “Release dashboard” appear.</div></figcaption>
+<button class="shot" aria-label="Enlarge Focused group · Focus on one group across projects">
+<img width="400" height="740" src="screenshots/after-focus.png" alt="Only threads in “Release dashboard” appear.">
+<span aria-hidden="true" class="box below" style="left:2.250%;top:0.946%;width:95.750%;height:4.459%"><span class="num">2</span></span>
+</button>
+</figure>
+</div></article>
+<article id="8" aria-labelledby="heading-8">
+<div class="line"><div class="category">Group focus</div><div class="controls"><a href="https://github.com/mmun/t3code/commit/5d161e0ca69624a9a670d2372e15ede247885413" aria-label="Commit · Start a thread in the focused group">Commit ↗</a></div></div>
+<h2 id="heading-8">Start a thread in the focused group</h2>
+<p class="single-change">Start a related conversation without having to add it to the group afterward.</p>
+<ul class="changes-list"><li>Choose <strong>New thread</strong> in the sidebar, or press <strong>⇧⌘N</strong> on Mac or <strong>Ctrl+Shift+N</strong> on Windows and Linux.</li><li>The draft opens in the current project if it belongs to the group. Otherwise, T3 Code uses the group’s only project or asks you to choose.</li></ul>
+<div class="pairs wide">
+<figure>
+<figcaption><span class="num">1</span><div><strong>Before</strong>The shortcut opens a draft in the “render” project.</div></figcaption>
+<button class="shot" aria-label="Enlarge Before · Start a thread in the focused group">
+<img width="1120" height="680" src="screenshots/before-draft.png" alt="The shortcut opens a draft in the “render” project.">
+<span aria-hidden="true" class="box side" style="left:23.839%;top:0.735%;width:16.964%;height:6.324%"><span class="num">1</span></span>
+</button>
+</figure>
+<figure>
+<figcaption><span class="num">2</span><div><strong>After</strong>The draft also shows “In group Release dashboard”.</div></figcaption>
+<button class="shot" aria-label="Enlarge After · Start a thread in the focused group">
+<img width="1120" height="680" src="screenshots/after-draft.png" alt="The draft also shows “In group Release dashboard”.">
+<span aria-hidden="true" class="box side" style="left:49.821%;top:34.706%;width:22.946%;height:6.912%"><span class="num">2</span></span>
+</button>
+</figure>
+</div></article>
+<article id="6" aria-labelledby="heading-6">
+<div class="line"><div class="category">Sidebar</div><div class="controls"><a href="https://github.com/mmun/t3code/commit/0fef87627714bd76c94a769340840478362c49c2" aria-label="Commit · Use Flat view">Commit ↗</a></div></div>
+<h2 id="heading-6">Use Flat view</h2>
+<p class="single-change">Hide group headings so you can scan all your threads in one list.</p>
+<div class="pairs">
+<figure>
+<figcaption><span class="num">1</span><div><strong>Grouped view</strong>Three threads share the “Release dashboard” heading.</div></figcaption>
+<button class="shot" aria-label="Enlarge Grouped view · Use Flat view">
+<img width="400" height="740" src="screenshots/after-sidebar.png" alt="Three threads share the “Release dashboard” heading.">
+<span aria-hidden="true" class="box " style="left:1.750%;top:16.622%;width:95.750%;height:28.514%"><span class="num">1</span></span>
+</button>
+</figure>
+<figure>
+<figcaption><span class="num">2</span><div><strong>Flat view</strong>Each thread has its own row in the sidebar.</div></figcaption>
+<button class="shot" aria-label="Enlarge Flat view · Use Flat view">
+<img width="400" height="740" src="screenshots/after-flat.png" alt="Each thread has its own row in the sidebar.">
+<span aria-hidden="true" class="box " style="left:2.000%;top:16.081%;width:95.500%;height:25.000%"><span class="num">2</span></span>
+</button>
+</figure>
+</div></article>
+<article id="9" aria-labelledby="heading-9">
+<div class="line"><div class="category">Links and files</div><div class="controls"><a href="https://github.com/mmun/t3code/commit/3a1978de8ff94da9b9e043ecf46e9701c7aac5fc" aria-label="Commit · Open HTML files and PDFs in your browser">Commit ↗</a></div></div>
+<h2 id="heading-9">Open HTML files and PDFs in your browser</h2>
+<p class="single-change">Preview an HTML file or PDF in your default browser, even if your computer normally opens HTML files in an editor.</p>
+<ul class="changes-list"><li>In chat, right-click the file link and choose <strong>Open in external browser</strong>.</li><li>In a file preview, use the external link icon in the toolbar.</li></ul>
+<div class="pairs">
+<figure>
+<figcaption><span class="num">1</span><div><strong>Before</strong>The integrated browser opens the file inside T3 Code.</div></figcaption>
+<button class="shot" aria-label="Enlarge Before · Open HTML files and PDFs in your browser">
+<img width="400" height="290" src="screenshots/before-browser.png" alt="The integrated browser opens the file inside T3 Code.">
+<span aria-hidden="true" class="box side" style="left:25.000%;top:33.103%;width:48.750%;height:10.000%"><span class="num">1</span></span>
+</button>
+</figure>
+<figure>
+<figcaption><span class="num">2</span><div><strong>After</strong>The new option opens it in your default browser.</div></figcaption>
+<button class="shot" aria-label="Enlarge After · Open HTML files and PDFs in your browser">
+<img width="400" height="290" src="screenshots/after-browser.png" alt="The new option opens it in your default browser.">
+<span aria-hidden="true" class="box side" style="left:25.000%;top:42.759%;width:48.750%;height:10.000%"><span class="num">2</span></span>
+</button>
+</figure>
+</div></article>
+<section id="install">
 <h1>Install mmun's T3 Code fork</h1>
 <p>This fork changes the desktop interface. Your server and threads stay the same.</p>
 <h2>1. Build the frontend</h2>
@@ -115,80 +1064,74 @@ vp build</code><button>Copy</button></pre>
 <p>Choose <strong>View → Restore Bundled Frontend</strong>.</p>
 <p class="info">Unofficial fork. No affiliation with T3 Tools, Inc.</p>
 </section>
+</div>
+</div>
 </main>
 <dialog aria-label="Enlarged comparison"></dialog>
 <script>
-const names=[["Overview", "Thread groups in the sidebar", [["Working", "Running threads move to Working, even if other threads in the group need your attention."], ["Active", "Threads waiting for your input or approval stay in Active."], ["Group headings", "You can collapse a group in Active and leave it open in Working."]], "before-sidebar", "after-sidebar", "T3 Code v0.1.18", "This fork", "“Build desktop” is mixed in with review requests.", "“Build desktop” now appears in Working."], ["Group order", "Move a group anywhere in Active", [["Move a group", "Drag a group heading to move all of its threads together."], ["Reorder threads", "Drag a thread within its group. Threads outside the group stay in place."], ["New requests", "When a thread needs your attention, its group can move back to the top of Active."]], "before-sidebar", "step1-sidebar", "Before", "After", "“Triage support queue” sits below both groups.", "“Triage support queue” now appears above both groups."], ["Thread details", "Show the same details on every thread", [["Row settings", "Choose what to show under Settings → Appearance → Sidebar thread rows."], ["Grouped threads", "The same layout now applies to individual threads and threads in groups."]], "step1-sidebar", "step2-sidebar", "Before", "After", "A shield marks the approval request on “Confirm rollout”.", "The row also shows the Approval label."], ["Parent threads", "Find a thread’s parent", [["Parent thread", "Hover over a grouped thread to see which thread started it."], ["Reordering", "You can move a thread without moving its parent."]], "step2-parent", "step3-parent", "Before", "After", "“Review navigation” shows its project and branch.", "The tooltip names “Coordinate release” as the parent thread."], ["Status counts", "See which groups need a response", [["Requests first", "Group headings show input and approval requests ahead of other statuses."], ["Thread count", "Each heading counts only the threads in that section."], ["Status breakdown", "Hover over a heading’s icons or total to see how many threads are in each state."]], "step3-sidebar", "step4-counts", "Before", "After", "“Release dashboard” shows three threads.", "One needs approval and two are idle."], ["Snooze groups", "Snooze a group", [["Snooze group", "Open the group menu and pick a wake time. The group moves to Snoozed while its threads keep working."], ["Automatic wake-up", "A failure or a new request for input or approval can bring the group back early."], ["Wake group", "Bring the group back now. Threads you snoozed individually keep their own timers."], ["Other devices", "Group snoozes don’t sync across devices."]], "after-sidebar", "after-snoozed", "Active", "Snoozed", "“Billing” has one thread in Active.", "“Billing” moves to Snoozed for an hour."], ["Flat view", "Use Flat view in the sidebar", [["Flat view", "Click Flat view beside Search to give each thread its own row in the sidebar."], ["Reordering", "Drag a thread to a new position in Active or Pinned."], ["Switching views", "Your pins and thread order carry over when you switch back. Threads keep their group membership."]], "after-sidebar", "after-flat", "Grouped view", "Flat view", "Three threads share the “Release dashboard” heading.", "Each thread has its own row in the sidebar."], ["Focus on a group", "Focus on one group across projects", [["Choose a group", "Open All threads above Search and pick a group to see its threads from every project."], ["Keyboard shortcut", "Press ⌥⌘G on Mac or Ctrl+Alt+G on Windows and Linux. This also works in Flat view."], ["Search", "Search results include only threads in the selected group."], ["All threads", "Click the back arrow to return to your previous view."]], "after-menu", "after-focus", "All threads", "Focused group", "Select “Release dashboard” from All threads.", "Only threads in “Release dashboard” appear."], ["New threads", "Start a thread in the focused group", [["New thread", "Choose New thread in the sidebar to open a draft in the focused group."], ["Keyboard shortcut", "Press ⇧⌘N on Mac or Ctrl+Shift+N on Windows and Linux."], ["Current project", "The draft uses your current project if it belongs to the focused group."], ["Other projects", "If the current project is outside the group, T3 Code uses the group’s only project or asks you to choose."]], "before-draft", "after-draft", "Before", "After", "The shortcut opens a draft in the “render” project.", "The draft also shows “In group Release dashboard”."], ["External browser", "Open HTML files and PDFs in your browser", [["Link menu", "Right-click a link in chat and choose Open in external browser."], ["File preview", "Use the same action in the toolbar while previewing an HTML file or PDF."], ["HTML files", "HTML files open in your browser even if your computer normally opens them in an editor."]], "before-browser", "after-browser", "Before", "After", "The integrated browser opens the file inside T3 Code.", "The new option opens it in your default browser."]],boxes=[[[24, 175, 360, 40], [24, 487, 362, 69]], [[12, 397, 379, 38], [12, 49, 379, 37]], [[26, 227, 360, 58], [29, 237, 359, 57]], [[24, 241, 139, 96], [34, 273, 223, 32]], [[319, 92, 71, 32], [102, 168, 135, 59]], [[11, 337, 379, 93], [11, 553, 379, 40]], [[7, 123, 383, 211], [8, 119, 382, 185]], [[12, 156, 372, 34], [9, 7, 383, 33]], [[267, 5, 190, 43], [558, 236, 257, 47]], [[100, 96, 195, 29], [100, 124, 195, 29]]],commits=["", "f2e916a77108ca29873c9754689290b51d9c84d3", "d852c9843acf3a0f267d36073d599bc09f34e927", "a7718ffb2733cd3f8a97b4e948c42128e7e789c5", "b5c90b9c3c8c8ec8255cfcde008a0f6c8f4f98b2", "d1f436a2c28a0103505fab1411f38a29cd46643b", "0fef87627714bd76c94a769340840478362c49c2", "1c11c293fb93507da51dc041eb5100579e819121", "5d161e0ca69624a9a670d2372e15ede247885413", "3a1978de8ff94da9b9e043ecf46e9701c7aac5fc"];
-const $=s=>document.querySelector(s), repo="https://github.com/mmun/t3code",imgSrc=file=>"screenshots/"+file+".png";
-const groups=[["Overview", [0]], ["Thread groups", [1, 2, 3, 4, 5]], ["Group focus", [7, 8]], ["Sidebar", [6]], ["Links and files", [9]]];
-const order=groups.flatMap(([,ids])=>ids);
-const adjacent=step=>order[order.indexOf(index)+step];
-const hash=i=>i?"#"+i:"#changelog",link=i=>'<a href="'+hash(i)+'">'+names[i][0]+'</a>';
-let index=0;
-for(const [section,ids] of groups){
- $("#menu").innerHTML+=(ids[0]?'<h2>'+section+'</h2>':'')+ids.map(link).join("");
- $("#choose").innerHTML+='<optgroup label="'+section+'">'+ids.map(i=>'<option value="'+i+'">'+names[i][0]+'</option>').join("")+'</optgroup>';
-}
-$("#choose").onchange=event=>location.hash=hash(+event.target.value);
-const dialog=$("dialog");
-dialog.onclick=()=>dialog.close();
-$("#toggle").onclick=event=>{
- const off=document.body.classList.toggle("off");
- event.currentTarget.setAttribute("aria-pressed",String(!off));
-};
-function render(){
- const install=location.hash==="#install";
- $("#setup").hidden=!install;$("#changes").hidden=install;
- index=Number(location.hash.slice(1));
- if(!Number.isInteger(index)||!names[index])index=0;
- if(dialog.open)dialog.close();
- for(const a of document.querySelectorAll(".tabs a,#menu a")) {
- const active=install?"#install":a.closest(".tabs")?"#changelog":hash(index);
- if(a.hash===active)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
+const $=selector=>document.querySelector(selector);
+const dialog=$('dialog'),menu=$('#menu'),choose=$('#choose'),aside=$('aside');
+const links=Array.from(menu.querySelectorAll('a'));
+const sections=links.map(a=>document.getElementById(a.hash.slice(1)));
+let active=-1,scheduled=false;
+function track(){
+ scheduled=false;
+ const threshold=Math.max(aside.offsetWidth>innerWidth/2?aside.offsetHeight+32:96,innerHeight*.23);
+ const bottom=scrollY+innerHeight>=document.documentElement.scrollHeight-2;
+ const next=bottom?sections.length-1:Math.max(0,sections.findLastIndex(el=>el.getBoundingClientRect().top<=threshold));
+ if(active===next)return;
+ if(active>=0)links[active].removeAttribute('aria-current');
+ active=next;
+ const link=links[next];
+ link.setAttribute('aria-current','location');
+ choose.value=link.hash;
+ for(const tab of document.querySelectorAll('.tabs a')){
+  if(tab.hash===(link.hash==='#install'?'#install':'#changelog'))tab.setAttribute('aria-current','location');
+  else tab.removeAttribute('aria-current');
  }
- window.scrollTo(0,0);
- if(install)return;
- $("#choose").value=String(index);
- const [nav,title,desc,...pair]=names[index],wide=index===8;
- $("#topic").textContent=index?groups.find(g=>g[1].includes(index))[0]:"T3 Code v0.1.18";
- $("#title").textContent=title;$("#features").replaceChildren(...desc.map(([label,detail])=>{
- const row=document.createElement("div"),term=document.createElement("dt"),body=document.createElement("dd");
- term.textContent=label;body.textContent=detail;row.append(term,body);return row;
- }));
- $("#related").hidden=index!==7&&index!==8;
- $("#related").innerHTML=index===7?'<a href="#8">Start a thread in this group →</a>':'<a href="#7">← Focus on a group</a>';
- $("#source").href=repo+(index?"/commit/"+commits[index]:"/compare/54edf6af83e72fefa86c2977afdd762b9075101c...personal/group-sidebar");
- $("#source").textContent=index?"Commit ↗":"All commits ↗";
- const w=wide?1120:400,h=wide?680:index===9?290:740;
- $("#pairs").classList.toggle("wide",wide);
- $("#pairs").innerHTML=[0,1].map(j=>{
- const [x,y,bw,bh]=boxes[index][j],num='<span class="num">'+(j+1)+'</span>',caption=pair[4+j];
- return '<figure><figcaption>'+num+'<div><strong>'+pair[2+j]+'</strong>'+caption+'</div></figcaption>'+
- '<button class="shot" aria-label="Enlarge '+pair[2+j]+'"><img width="'+w+'" height="'+h+'" src="'+imgSrc(pair[j])+'" alt="'+caption+'">'+
- '<span aria-hidden="true" class="box '+((index===3||index===4&&j===1)?'right':x>65?'side':y<41?'below':'')+'" style="left:'+x/w*100+'%;top:'+y/h*100+'%;width:'+bw/w*100+'%;height:'+bh/h*100+'%">'+num+'</span></button></figure>'
- }).join("");
- document.querySelectorAll(".shot").forEach((shot,j)=>shot.onclick=()=>{
- const copy=shot.cloneNode(true);
- copy.style.setProperty("--mark",j?"var(--mint)":"var(--gold)");
- copy.style.width=wide?"min(1450px, max(850px, 95vw))":"min(690px, 95vw, "+Math.floor(95*w/h)+"vh)";
- copy.setAttribute("aria-label","Close enlarged screenshot");
- dialog.replaceChildren(copy);dialog.showModal();dialog.scrollLeft=0;
- });
- $(".pager").innerHTML=(index?'<a href="'+hash(adjacent(-1))+'">← '+names[adjacent(-1)][0]+'</a>':'<span></span>')+
- (adjacent(1)!==undefined?'<a href="'+hash(adjacent(1))+'">'+names[adjacent(1)][0]+' →</a>':'<a href="#install">Install →</a>');
+ if(menu.offsetHeight){
+  const bounds=aside.getBoundingClientRect(),rect=link.getBoundingClientRect();
+  if(next===0)aside.scrollTop=0;
+  else if(rect.top<bounds.top+31||rect.bottom>bounds.bottom-14)
+   aside.scrollTop+=rect.top-bounds.top-aside.clientHeight/2;
+ }
 }
-window.addEventListener("hashchange",render);
-window.addEventListener("keydown",event=>{
- if(dialog.open||$("#changes").hidden||event.target.matches("select")||event.altKey||event.metaKey||event.ctrlKey)return;
- if(event.key==="ArrowLeft"&&adjacent(-1)!==undefined)location.hash=hash(adjacent(-1));
- if(event.key==="ArrowRight"&&adjacent(1)!==undefined)location.hash=hash(adjacent(1));
+function schedule(){
+ if(!scheduled){scheduled=true;requestAnimationFrame(track)}
+}
+window.addEventListener('scroll',schedule,{passive:true});
+window.addEventListener('resize',()=>{active=-1;links.forEach(a=>a.removeAttribute('aria-current'));schedule()});
+window.addEventListener('pageshow',schedule);
+window.addEventListener('hashchange',()=>{if(location.hash==='#0')sections[0].scrollIntoView();schedule()});
+function jump(hash){
+ if(location.hash===hash)document.getElementById(hash.slice(1)).scrollIntoView();
+ else location.hash=hash;
+}
+choose.onchange=()=>jump(choose.value);
+window.addEventListener('keydown',event=>{
+ if(dialog.open||event.target.matches('select,input,textarea')||event.altKey||event.metaKey||event.ctrlKey)return;
+ const delta=event.key==='ArrowLeft'?-1:event.key==='ArrowRight'?1:0;
+ if(delta&&links[active+delta]){event.preventDefault();jump(links[active+delta].hash)}
 });
+$('#toggle').onclick=event=>{
+ const off=document.body.classList.toggle('off');
+ event.currentTarget.setAttribute('aria-pressed',String(!off));
+};
+dialog.onclick=()=>dialog.close();
+for(const shot of document.querySelectorAll('.shot'))shot.onclick=()=>{
+ const copy=shot.cloneNode(true),img=shot.querySelector('img');
+ copy.style.setProperty('--mark',getComputedStyle(shot).getPropertyValue('--mark'));
+ const ratio=Number(img.getAttribute('width'))/Number(img.getAttribute('height'));
+ copy.style.width=ratio>1.5?'min(1450px, max(850px, 95vw))':'min(690px, 95vw, '+Math.floor(95*ratio)+'vh)';
+ copy.setAttribute('aria-label','Close enlarged screenshot');
+ dialog.replaceChildren(copy);dialog.showModal();dialog.scrollLeft=0;
+};
 for(const button of document.querySelectorAll("pre button"))button.onclick=async()=>{
  const el=button.previousElementSibling;
  try{await navigator.clipboard.writeText(el.textContent);button.textContent="Copied"}
  catch{const range=document.createRange();range.selectNodeContents(el);getSelection().removeAllRanges();getSelection().addRange(range);button.textContent="Selected"}
  setTimeout(()=>button.textContent="Copy",1600)
 };
-render();
+track();
 </script>
 </html>
