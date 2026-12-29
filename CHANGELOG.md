@@ -154,7 +154,7 @@
 | ![Grouped view](screenshots/after-sidebar.png) | ![Flat view](screenshots/after-flat.png) |
 | Three threads share the “Release dashboard” heading. | Each thread has its own row in the sidebar. |
 
-### Browser
+### Links and files
 
 #### Open HTML files and PDFs in your browser
 
