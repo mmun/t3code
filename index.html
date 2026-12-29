@@ -28,7 +28,11 @@ aside h1{font-size:22px;letter-spacing:-.6px;margin:0 0 16px 10px}
 #menu h2{margin:22px 0 5px 10px}
 .info{font-size:12px;color:var(--muted);margin:25px 0 0 10px;border-top:1px solid var(--line);padding-top:14px}
 article h2,#setup h1{font-size:clamp(30px,3.1vw,42px);line-height:1.09;letter-spacing:-1.55px;margin:11px 0}
-article p{max-width:75ch;font-size:17px;line-height:1.48;color:#41534b}
+#features{margin:22px 0 14px;border-block:1px solid #cdd8d1}
+#features>div{display:grid;grid-template-columns:clamp(160px,22%,206px) minmax(0,1fr);gap:18px;align-items:baseline;padding:13px 0}
+#features>div+div{border-top:1px solid var(--line)}
+#features dt{color:var(--pine);font-size:16px;line-height:1.4;letter-spacing:-.2px;font-weight:650}
+#features dd{margin:0;font-size:16px;color:#2b3e35;line-height:1.5;text-wrap:pretty}
 .controls{gap:18px;font-size:13px;color:var(--pine)}
 #toggle{display:flex;align-items:center;gap:7px;font-weight:550}
 .switch{border-radius:20px;background:#6f7f79;width:28px;height:17px;padding:3px}
@@ -66,7 +70,7 @@ aside h1{margin:0;font-size:20px}#menu,aside .info{display:none}#choose{display:
 @media(max-width:680px){
 .bar{display:block;padding-top:15px}.brand{font-size:20px}.brand svg{width:29px;height:29px}.tabs a{padding:13px 0 9px;font-size:14px}
 main,.bar{width:91%}main{padding-top:20px}aside h1{font-size:18px}.line{flex-wrap:wrap;gap:7px}
-#pairs{grid-template-columns:1fr;gap:25px;margin-top:20px}article p{font-size:16px}
+#pairs{grid-template-columns:1fr;gap:25px;margin-top:20px}#features{margin-top:17px}#features>div{grid-template-columns:1fr;gap:2px;padding:10px 0}
 article h2{letter-spacing:-1px}figcaption{margin-bottom:10px}.category{font-size:10px;letter-spacing:.7px}.controls{gap:10px;font-size:12px}
 pre{padding:43px 14px 14px;font-size:13px}dialog .large{width:850px}
 }
@@ -81,14 +85,14 @@ pre{padding:43px 14px 14px;font-size:13px}dialog .large{width:850px}
 </aside>
 <article>
 <div class="line"><div class="category" id="topic"></div><div class="controls"><a id="source"></a><button id="toggle" aria-pressed="true"><span class="switch"></span>Callouts</button></div></div>
-<div aria-live="polite"><h2 id="title"></h2><p id="description"></p><div id="related" style="font-size:15px;margin-top:8px" hidden></div></div>
+<div aria-live="polite"><h2 id="title"></h2><dl id="features"></dl><div id="related" style="font-size:15px;margin-top:8px" hidden></div></div>
 <div id="pairs"></div>
 <nav class="pager" aria-label="Related changes"></nav>
 </article>
 </div>
 <section id="setup" hidden>
-<h1>Install the fork</h1>
-<p>This fork replaces the desktop interface. Keep your existing T3 Code server and threads.</p>
+<h1>Install mmun's T3 Code fork</h1>
+<p>This fork changes the desktop interface. Your server and threads stay the same.</p>
 <h2>1. Build the frontend</h2>
 <p>Install <a href="https://github.com/pingdotgg/t3code/releases/tag/v0.1.18">T3 Code v0.1.18</a>, <a href="https://git-scm.com/downloads">Git</a> and <a href="https://viteplus.dev/guide/">Vite+</a>. Run these commands in a terminal.</p>
 <pre><code>git clone -c core.longpaths=true --depth 1 --branch personal/group-sidebar https://github.com/mmun/t3code.git t3code-mmun
@@ -96,25 +100,25 @@ cd t3code-mmun
 vp i --frozen-lockfile
 cd apps/web
 vp build</code><button>Copy</button></pre>
-<h2>2. Load it in T3 Code</h2>
-<p>Choose <strong>View → Use Custom Frontend… → Browse…</strong>. Select the <code>t3code-mmun/apps/web/dist</code> folder containing <code>index.html</code> and choose <strong>Trust and Use</strong>. Keep that folder in place.</p>
+<h2>2. Load the frontend in T3 Code</h2>
+<p>Choose <strong>View → Use Custom Frontend… → Browse…</strong>. Select the <code>t3code-mmun/apps/web/dist</code> folder containing <code>index.html</code> and choose <strong>Trust and Use</strong>. T3 Code loads the interface from this folder, so don’t move or delete it.</p>
 <p>Only load code you trust. A custom frontend can run commands with your permissions.</p>
 <h2>3. Enable thread groups</h2>
-<p>Turn on <strong>Settings → Labs → Thread groups</strong>. Right-click a thread and choose <strong>Add to group…</strong> to create your first group. Use <strong>All threads</strong> above Search to <a href="#7">focus a group</a>.</p>
-<h2>Update</h2>
-<p>From the <code>t3code-mmun</code> folder, run the following commands, then choose <strong>View → Reload</strong>.</p>
+<p>Turn on <strong>Settings → Labs → Thread groups</strong>. Right-click a thread and choose <strong>Add to group…</strong> to create your first group. Open <strong>All threads</strong> above Search to <a href="#7">focus on one group</a>.</p>
+<h2>Update the fork</h2>
+<p>From the <code>t3code-mmun</code> folder, run these commands to download and build the latest version. Then choose <strong>View → Reload</strong> in T3 Code.</p>
 <pre><code>git pull --ff-only
 vp i --frozen-lockfile
 cd apps/web
 vp build</code><button>Copy</button></pre>
-<h2>Switch back</h2>
+<h2>Return to the original interface</h2>
 <p>Choose <strong>View → Restore Bundled Frontend</strong>.</p>
 <p class="info">Unofficial fork. No affiliation with T3 Tools, Inc.</p>
 </section>
 </main>
 <dialog aria-label="Enlarged comparison"></dialog>
 <script>
-const names=[["Overview", "Thread groups in the sidebar", "Running threads move to Working. Threads waiting for you stay in Active. Each section has its own group headings, so you can collapse a group in one section and leave it open in another.", "before-sidebar", "after-sidebar", "T3 Code v0.1.18", "This fork", "Build desktop appears alongside threads waiting for review.", "Build desktop moves to Working under Release dashboard."], ["Group order", "Move groups between threads", "Drag a group heading to place it anywhere in Active. Reorder threads inside a group without moving other threads. A new request for attention can bring the group back to the top.", "before-sidebar", "step1-sidebar", "Before", "After", "Triage support queue follows both groups.", "Triage support queue comes first in Active."], ["Row layout", "Use one layout for every thread", "Choose which details to show in Settings → Appearance → Sidebar thread rows. The same settings now apply inside groups.", "step1-sidebar", "step2-sidebar", "Before", "After", "A shield marks the request on Confirm rollout.", "The row also shows the Approval label."], ["Parent threads", "Find the parent of a thread", "Hover over a grouped thread to see which thread started it. You can still move either thread independently.", "step2-parent", "step3-parent", "Before", "After", "Review navigation shows its project and branch.", "The tooltip names Coordinate release as its parent."], ["Status counts", "See which groups need a response", "Group headings show requests for input and approval first. Hover over the icons or the total to see how many threads are in each state.", "step3-sidebar", "step4-counts", "Before", "After", "Release dashboard shows a total of three threads.", "One needs approval and two are idle."], ["Snooze", "Snooze a group on this desktop", "Choose Snooze group and pick a time. A new request or failure can wake the group early. Wake group leaves individual thread timers intact.", "after-sidebar", "after-snoozed", "Active", "Snoozed", "Billing appears in Active with one thread.", "Billing moves to Snoozed for an hour."], ["Flat view", "Hide group headings", "Toggle Flat view beside Search to see individual threads. Both views share the same pins and order, so you can rearrange threads without changing their groups.", "after-sidebar", "after-flat", "Grouped view", "Flat view", "Release dashboard groups three threads together.", "The same threads appear as individual rows."], ["Focus a group", "Focus on one group across projects", "Open All threads above Search (⌥⌘G on Mac, Ctrl+Alt+G elsewhere). Choose a group to limit the sidebar and search results to its threads. New threads join that group. Use the back arrow to see all threads again.", "after-menu", "after-focus", "All threads", "Focused group", "Choose Release dashboard, even in Flat view.", "Only threads in Release dashboard appear."], ["New threads", "Start a thread in the focused group", "Choose New thread (⇧⌘N on Mac, Ctrl+Shift+N elsewhere). T3 uses the current project if it belongs to the group. Otherwise, it picks the group’s only project or asks you to choose.", "before-draft", "after-draft", "Before", "After", "The shortcut opens a draft in the render project.", "The draft names Release dashboard below the title."], ["External browser", "Open HTML files and PDFs in your browser", "Choose Open in external browser from a link’s context menu or the file preview toolbar. T3 opens a web address, so HTML files reach your browser even if they normally open in an editor.", "before-browser", "after-browser", "Before", "After", "Open in integrated browser keeps the file in T3.", "The new option uses your default browser."]],boxes=[[[24, 175, 360, 40], [24, 487, 362, 69]], [[12, 397, 379, 38], [12, 49, 379, 37]], [[26, 227, 360, 58], [29, 237, 359, 57]], [[24, 241, 139, 96], [34, 273, 223, 32]], [[319, 92, 71, 32], [102, 168, 135, 59]], [[11, 337, 379, 93], [11, 553, 379, 40]], [[7, 123, 383, 211], [8, 119, 382, 185]], [[12, 156, 372, 34], [9, 7, 383, 33]], [[267, 5, 190, 43], [558, 236, 257, 47]], [[100, 96, 195, 29], [100, 124, 195, 29]]],commits=["", "f2e916a77108ca29873c9754689290b51d9c84d3", "d852c9843acf3a0f267d36073d599bc09f34e927", "a7718ffb2733cd3f8a97b4e948c42128e7e789c5", "b5c90b9c3c8c8ec8255cfcde008a0f6c8f4f98b2", "d1f436a2c28a0103505fab1411f38a29cd46643b", "0fef87627714bd76c94a769340840478362c49c2", "1c11c293fb93507da51dc041eb5100579e819121", "5d161e0ca69624a9a670d2372e15ede247885413", "3a1978de8ff94da9b9e043ecf46e9701c7aac5fc"];
+const names=[["Overview", "Thread groups in the sidebar", [["Working", "Running threads move to Working, even if other threads in the group need your attention."], ["Active", "Threads waiting for your input or approval stay in Active."], ["Group headings", "You can collapse a group in Active and leave it open in Working."]], "before-sidebar", "after-sidebar", "T3 Code v0.1.18", "This fork", "“Build desktop” is mixed in with review requests.", "“Build desktop” now appears in Working."], ["Group order", "Move a group anywhere in Active", [["Move a group", "Drag a group heading to move all of its threads together."], ["Reorder threads", "Drag a thread within its group. Threads outside the group stay in place."], ["New requests", "When a thread needs your attention, its group can move back to the top of Active."]], "before-sidebar", "step1-sidebar", "Before", "After", "“Triage support queue” sits below both groups.", "“Triage support queue” now appears above both groups."], ["Thread details", "Show the same details on every thread", [["Row settings", "Choose what to show under Settings → Appearance → Sidebar thread rows."], ["Grouped threads", "The same layout now applies to individual threads and threads in groups."]], "step1-sidebar", "step2-sidebar", "Before", "After", "A shield marks the approval request on “Confirm rollout”.", "The row also shows the Approval label."], ["Parent threads", "Find a thread’s parent", [["Parent thread", "Hover over a grouped thread to see which thread started it."], ["Reordering", "You can move a thread without moving its parent."]], "step2-parent", "step3-parent", "Before", "After", "“Review navigation” shows its project and branch.", "The tooltip names “Coordinate release” as the parent thread."], ["Status counts", "See which groups need a response", [["Requests first", "Group headings show input and approval requests ahead of other statuses."], ["Thread count", "Each heading counts only the threads in that section."], ["Status breakdown", "Hover over a heading’s icons or total to see how many threads are in each state."]], "step3-sidebar", "step4-counts", "Before", "After", "“Release dashboard” shows three threads.", "One needs approval and two are idle."], ["Snooze groups", "Snooze a group", [["Snooze group", "Open the group menu and pick a wake time. The group moves to Snoozed while its threads keep working."], ["Automatic wake-up", "A failure or a new request for input or approval can bring the group back early."], ["Wake group", "Bring the group back now. Threads you snoozed individually keep their own timers."], ["Other devices", "Group snoozes don’t sync across devices."]], "after-sidebar", "after-snoozed", "Active", "Snoozed", "“Billing” has one thread in Active.", "“Billing” moves to Snoozed for an hour."], ["Flat view", "List threads without group headings", [["Flat view", "Toggle Flat view beside Search to see every thread as its own row."], ["Pins and order", "Grouped view and Flat view share the same pins and thread order."], ["Group membership", "Threads stay in their groups when you rearrange them in Flat view."]], "after-sidebar", "after-flat", "Grouped view", "Flat view", "Three threads appear under “Release dashboard”.", "The same three threads appear as separate rows."], ["Focus on a group", "Focus on one group across projects", [["Choose a group", "Open All threads above Search and pick a group to see its threads from every project."], ["Keyboard shortcut", "Press ⌥⌘G on Mac or Ctrl+Alt+G on Windows and Linux. This also works in Flat view."], ["Search", "Search results include only threads in the selected group."], ["All threads", "Click the back arrow to return to your previous view."]], "after-menu", "after-focus", "All threads", "Focused group", "Select “Release dashboard” from All threads.", "Only threads in “Release dashboard” appear."], ["New threads", "Start a thread in the focused group", [["New thread", "Choose New thread in the sidebar to open a draft in the focused group."], ["Keyboard shortcut", "Press ⇧⌘N on Mac or Ctrl+Shift+N on Windows and Linux."], ["Current project", "The draft uses your current project if it belongs to the focused group."], ["Other projects", "If the current project is outside the group, T3 Code uses the group’s only project or asks you to choose."]], "before-draft", "after-draft", "Before", "After", "The shortcut opens a draft in the “render” project.", "The draft also shows “In group Release dashboard”."], ["External browser", "Open HTML files and PDFs in your browser", [["Link menu", "Right-click a link in chat and choose Open in external browser."], ["File preview", "Use the same action in the toolbar while previewing an HTML file or PDF."], ["HTML files", "HTML files open in your browser even if your computer normally opens them in an editor."]], "before-browser", "after-browser", "Before", "After", "The integrated browser opens the file inside T3 Code.", "The new option opens it in your default browser."]],boxes=[[[24, 175, 360, 40], [24, 487, 362, 69]], [[12, 397, 379, 38], [12, 49, 379, 37]], [[26, 227, 360, 58], [29, 237, 359, 57]], [[24, 241, 139, 96], [34, 273, 223, 32]], [[319, 92, 71, 32], [102, 168, 135, 59]], [[11, 337, 379, 93], [11, 553, 379, 40]], [[7, 123, 383, 211], [8, 119, 382, 185]], [[12, 156, 372, 34], [9, 7, 383, 33]], [[267, 5, 190, 43], [558, 236, 257, 47]], [[100, 96, 195, 29], [100, 124, 195, 29]]],commits=["", "f2e916a77108ca29873c9754689290b51d9c84d3", "d852c9843acf3a0f267d36073d599bc09f34e927", "a7718ffb2733cd3f8a97b4e948c42128e7e789c5", "b5c90b9c3c8c8ec8255cfcde008a0f6c8f4f98b2", "d1f436a2c28a0103505fab1411f38a29cd46643b", "0fef87627714bd76c94a769340840478362c49c2", "1c11c293fb93507da51dc041eb5100579e819121", "5d161e0ca69624a9a670d2372e15ede247885413", "3a1978de8ff94da9b9e043ecf46e9701c7aac5fc"];
 const $=s=>document.querySelector(s), repo="https://github.com/mmun/t3code",imgSrc=file=>"screenshots/"+file+".png";
 const groups=[["Overview",[0]],["Sidebar and groups",[1,2,3,4,5,6]],["Group focus",[7,8]],["Browser",[9]]];
 const hash=i=>i?"#"+i:"#changelog",link=i=>'<a href="'+hash(i)+'">'+names[i][0]+'</a>';
@@ -145,9 +149,12 @@ function render(){
  $("#choose").value=String(index);
  const [nav,title,desc,...pair]=names[index],wide=index===8;
  $("#topic").textContent=index?groups.find(g=>g[1].includes(index))[0]:"T3 Code v0.1.18";
- $("#title").textContent=title;$("#description").textContent=desc;
+ $("#title").textContent=title;$("#features").replaceChildren(...desc.map(([label,detail])=>{
+ const row=document.createElement("div"),term=document.createElement("dt"),body=document.createElement("dd");
+ term.textContent=label;body.textContent=detail;row.append(term,body);return row;
+ }));
  $("#related").hidden=index!==7&&index!==8;
- $("#related").innerHTML=index===7?'<a href="#8">Start a thread in this group →</a>':'<a href="#7">← Choose a group to focus on</a>';
+ $("#related").innerHTML=index===7?'<a href="#8">Start a thread in this group →</a>':'<a href="#7">← Focus on a group</a>';
  $("#source").href=repo+(index?"/commit/"+commits[index]:"/compare/54edf6af83e72fefa86c2977afdd762b9075101c...personal/group-sidebar");
  $("#source").textContent=index?"Commit ↗":"All commits ↗";
  const w=wide?1120:400,h=wide?680:index===9?290:740;
