@@ -18,7 +18,7 @@
 | ![T3 Code v0.1.18](screenshots/before-sidebar.png) | ![This fork](screenshots/after-sidebar.png) |
 | “Build desktop” is mixed in with review requests. | “Build desktop” now appears in Working. |
 
-### Sidebar and groups
+### Thread groups
 
 #### Move a group anywhere in Active
 
@@ -98,22 +98,6 @@
 | ![Active](screenshots/after-sidebar.png) | ![Snoozed](screenshots/after-snoozed.png) |
 | “Billing” has one thread in Active. | “Billing” moves to Snoozed for an hour. |
 
-#### List threads without group headings
-
-[0fef8762771](https://github.com/mmun/t3code/commit/0fef87627714bd76c94a769340840478362c49c2)
-
-- **Flat view**<br>
-  Toggle Flat view beside Search to see every thread as its own row.
-- **Pins and order**<br>
-  Grouped view and Flat view share the same pins and thread order.
-- **Group membership**<br>
-  Threads stay in their groups when you rearrange them in Flat view.
-
-| Grouped view | Flat view |
-| --- | --- |
-| ![Grouped view](screenshots/after-sidebar.png) | ![Flat view](screenshots/after-flat.png) |
-| Three threads appear under “Release dashboard”. | The same three threads appear as separate rows. |
-
 ### Group focus
 
 #### Focus on one group across projects
@@ -151,6 +135,24 @@
 | --- | --- |
 | ![Before](screenshots/before-draft.png) | ![After](screenshots/after-draft.png) |
 | The shortcut opens a draft in the “render” project. | The draft also shows “In group Release dashboard”. |
+
+### Sidebar
+
+#### Use Flat view in the sidebar
+
+[0fef8762771](https://github.com/mmun/t3code/commit/0fef87627714bd76c94a769340840478362c49c2)
+
+- **Flat view**<br>
+  Click Flat view beside Search to give each thread its own row in the sidebar.
+- **Reordering**<br>
+  Drag a thread to a new position in Active or Pinned.
+- **Switching views**<br>
+  Your pins and thread order carry over when you switch back. Threads keep their group membership.
+
+| Grouped view | Flat view |
+| --- | --- |
+| ![Grouped view](screenshots/after-sidebar.png) | ![Flat view](screenshots/after-flat.png) |
+| Three threads share the “Release dashboard” heading. | Each thread has its own row in the sidebar. |
 
 ### Browser
 
